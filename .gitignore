@@ -22,6 +22,9 @@ dist/
 *.dmg
 *.app
 
+# نسخه نصب‌پذیر مک که در ریپو برای دانلود مستقیم نگه داشته می‌شود
+!installer/*.dmg
+
 # macOS
 .DS_Store
 .AppleDouble
