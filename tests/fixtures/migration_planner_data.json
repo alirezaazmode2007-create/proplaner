@@ -1,0 +1,92 @@
+[
+  {
+    "phase": "مرحله مهاجرت 1",
+    "category": "🗣️ Language",
+    "activity": "گام نمونه مهاجرت 1",
+    "deadline": "2027-01-15",
+    "status": "Not Done",
+    "notes": "",
+    "created_at": "2026-08-01T15:25:11"
+  },
+  {
+    "phase": "مرحله مهاجرت 2",
+    "category": "📄 Documents",
+    "activity": "گام نمونه مهاجرت 2",
+    "deadline": "2027-02-15",
+    "status": "Not Done",
+    "notes": "",
+    "created_at": "2026-08-02T15:25:11"
+  },
+  {
+    "phase": "مرحله مهاجرت 3",
+    "category": "🗣️ Language",
+    "activity": "گام نمونه مهاجرت 3",
+    "deadline": "2027-03-15",
+    "status": "Not Done",
+    "notes": "",
+    "created_at": "2026-08-03T15:25:11"
+  },
+  {
+    "phase": "مرحله مهاجرت 4",
+    "category": "📄 Documents",
+    "activity": "گام نمونه مهاجرت 4",
+    "deadline": "2027-04-15",
+    "status": "Not Done",
+    "notes": "",
+    "created_at": "2026-08-04T15:25:11"
+  },
+  {
+    "phase": "مرحله مهاجرت 5",
+    "category": "🗣️ Language",
+    "activity": "گام نمونه مهاجرت 5",
+    "deadline": "2027-05-15",
+    "status": "Not Done",
+    "notes": "",
+    "created_at": "2026-08-05T15:25:11"
+  },
+  {
+    "phase": "مرحله مهاجرت 6",
+    "category": "📄 Documents",
+    "activity": "گام نمونه مهاجرت 6",
+    "deadline": "2027-06-15",
+    "status": "Not Done",
+    "notes": "",
+    "created_at": "2026-08-06T15:25:11"
+  },
+  {
+    "phase": "مرحله مهاجرت 7",
+    "category": "🗣️ Language",
+    "activity": "گام نمونه مهاجرت 7",
+    "deadline": "2027-07-15",
+    "status": "Not Done",
+    "notes": "",
+    "created_at": "2026-08-07T15:25:11"
+  },
+  {
+    "phase": "مرحله مهاجرت 8",
+    "category": "📄 Documents",
+    "activity": "گام نمونه مهاجرت 8",
+    "deadline": "2027-08-15",
+    "status": "Not Done",
+    "notes": "",
+    "created_at": "2026-08-08T15:25:11"
+  },
+  {
+    "phase": "مرحله مهاجرت 9",
+    "category": "🗣️ Language",
+    "activity": "گام نمونه مهاجرت 9",
+    "deadline": "2027-09-15",
+    "status": "Not Done",
+    "notes": "",
+    "created_at": "2026-08-09T15:25:11"
+  },
+  {
+    "phase": "مرحله مهاجرت 10",
+    "category": "📄 Documents",
+    "activity": "گام نمونه مهاجرت 10",
+    "deadline": "2027-10-15",
+    "status": "Not Done",
+    "notes": "",
+    "created_at": "2026-08-10T15:25:11"
+  }
+]

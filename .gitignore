@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# Local planner data (personal data + automatic backups)
+data/
+
+# Build outputs / installers
+build/
+dist/
+*.spec
+*.dmg
+*.app
+
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# IDEs / local tooling
+.idea/
+.vscode/
+.claude/
+*.iml
+
+# Logs / local env
+*.log
+.env

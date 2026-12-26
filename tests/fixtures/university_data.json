@@ -1,0 +1,97 @@
+[
+  {
+    "name": "ترم ۱",
+    "year": 2024,
+    "courses": [
+      {
+        "name": "درس نمونه 1-1",
+        "credits": 3,
+        "grade": 18.5,
+        "semester": "ترم ۱",
+        "is_planned": false
+      },
+      {
+        "name": "درس نمونه 1-2",
+        "credits": 2,
+        "grade": 19.0,
+        "semester": "ترم ۱",
+        "is_planned": false
+      },
+      {
+        "name": "درس نمونه 1-3",
+        "credits": 3,
+        "grade": 17.5,
+        "semester": "ترم ۱",
+        "is_planned": false
+      },
+      {
+        "name": "درس نمونه 1-4",
+        "credits": 3,
+        "grade": 18.0,
+        "semester": "ترم ۱",
+        "is_planned": false
+      }
+    ]
+  },
+  {
+    "name": "ترم ۲",
+    "year": 2025,
+    "courses": [
+      {
+        "name": "درس نمونه 2-1",
+        "credits": 3,
+        "grade": 19.5,
+        "semester": "ترم ۲",
+        "is_planned": false
+      },
+      {
+        "name": "درس نمونه 2-2",
+        "credits": 2,
+        "grade": 18.0,
+        "semester": "ترم ۲",
+        "is_planned": false
+      },
+      {
+        "name": "درس نمونه 2-3",
+        "credits": 3,
+        "grade": 17.0,
+        "semester": "ترم ۲",
+        "is_planned": false
+      },
+      {
+        "name": "درس نمونه 2-4",
+        "credits": 3,
+        "grade": 19.0,
+        "semester": "ترم ۲",
+        "is_planned": false
+      }
+    ]
+  },
+  {
+    "name": "ترم ۳",
+    "year": 2026,
+    "courses": [
+      {
+        "name": "درس نمونه 3-1",
+        "credits": 3,
+        "grade": 18.5,
+        "semester": "ترم ۳",
+        "is_planned": false
+      },
+      {
+        "name": "درس نمونه 3-2",
+        "credits": 2,
+        "grade": 19.0,
+        "semester": "ترم ۳",
+        "is_planned": false
+      },
+      {
+        "name": "درس نمونه 3-3",
+        "credits": 3,
+        "grade": 18.5,
+        "semester": "ترم ۳",
+        "is_planned": false
+      }
+    ]
+  }
+]
