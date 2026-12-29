@@ -244,7 +244,7 @@ class DeadlinesPage(QWidget):
 
         label, kind = jalali.deadline_label(d["date"])
         badge_color = {"overdue": theme.RED, "today": theme.ORANGE,
-                       "soon": "#fbbf24"}.get(kind, theme.TEXT_DIM)
+                       "soon": theme.YELLOW}.get(kind, theme.TEXT_DIM)
         if d["done"]:
             badge_color = theme.GREEN
             label = "بسته‌شده"

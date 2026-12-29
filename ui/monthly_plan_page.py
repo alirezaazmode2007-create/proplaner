@@ -32,38 +32,27 @@ CARD_RADIUS = 12
 BANNER_H = 58
 BANNER_SIDE_W = 246
 
-# پالت طراحی بازطراحی‌شده (بر پایه PDF مرجع)
-PAGE_BG = "#f6f8fb"
-NAVY = "#17243a"
-TEAL = "#1f8a8a"
-TEAL_DARK = "#187373"
-STRIP_BG = "#e8f4f1"
-ROW_ALT = "#f7fafc"
-DISABLED_BG = "#f1f5f8"
-GRID_LINE = "#e2ebf0"
-INK = "#24324a"
-INK_SOFT = "#5f7186"
-MUTED = "#8493a6"
-PLACEHOLDER = "#9ba9b8"
-CORAL = "#e58a72"
-CHECK_TINT = "#d6ecec"
-LINE = "#e3ecf1"
-SOFT_SEP = "#edf3f7"
+# رنگ‌های برگه پلنر ماهانه از تم فعال گرفته می‌شوند (theme.monthly_palette)
 
-# سبک‌دهی برگه و فرزندانش (قواعد خاص‌تر تم تیره سراسری را بازنویسی می‌کنند)
-_SHEET_QSS = f"""
+
+def _sheet_qss() -> str:
+    """سبک‌دهی برگه و فرزندانش بر اساس پالت تم فعال."""
+    p = theme.monthly_palette()
+    teal = p["TEAL"]
+    red = theme.RED
+    return f"""
 QFrame#monthlySheet {{
-    background-color: {PAGE_BG};
+    background-color: {p['PAGE_BG']};
     border: none;
     border-radius: 16px;
 }}
 QFrame#monthlySheet QWidget {{ background-color: transparent; }}
 QFrame#monthlySheet QFrame {{ background: transparent; border: none; }}
-QFrame#monthlySheet QLabel {{ background: transparent; color: {INK}; }}
+QFrame#monthlySheet QLabel {{ background: transparent; color: {p['INK']}; }}
 
 /* ---------- بنر بالا ---------- */
 QFrame#monthlySheet QFrame#monthlyBanner {{
-    background-color: {NAVY};
+    background-color: {p['NAVY']};
     border-radius: 14px;
 }}
 QFrame#monthlySheet QLabel#bannerTitle {{
@@ -71,11 +60,11 @@ QFrame#monthlySheet QLabel#bannerTitle {{
     background: transparent;
 }}
 QFrame#monthlySheet QLabel#bannerSubtitle {{
-    color: #b9c6d6; font-size: 10px; font-weight: 500;
+    color: {p['BANNER_SUB']}; font-size: 10px; font-weight: 500;
     background: transparent;
 }}
 QFrame#monthlySheet QLabel#coralDot {{
-    background-color: {CORAL};
+    background-color: {p['CORAL']};
     border-radius: 5px;
 }}
 QFrame#monthlySheet QLabel#bannerMonth {{
@@ -83,60 +72,60 @@ QFrame#monthlySheet QLabel#bannerMonth {{
     background: transparent;
 }}
 QFrame#monthlySheet QPushButton#bannerIconBtn {{
-    background-color: rgba(255,255,255,0.07);
+    background-color: {theme.rgba('#ffffff', 0.07)};
     color: #eaf0f6;
-    border: 1px solid rgba(255,255,255,0.18);
+    border: 1px solid {theme.rgba('#ffffff', 0.18)};
     border-radius: 7px;
     padding: 0px;
     font-size: 10px;
     font-weight: 800;
 }}
 QFrame#monthlySheet QPushButton#bannerIconBtn:hover {{
-    background-color: rgba(255,255,255,0.16);
-    border-color: rgba(255,255,255,0.35);
+    background-color: {theme.rgba('#ffffff', 0.16)};
+    border-color: {theme.rgba('#ffffff', 0.35)};
 }}
 QFrame#monthlySheet QPushButton#bannerIconBtn:pressed {{
-    background-color: rgba(255,255,255,0.24);
+    background-color: {theme.rgba('#ffffff', 0.24)};
 }}
 QFrame#monthlySheet QPushButton#bannerBtn {{
-    background-color: rgba(255,255,255,0.07);
+    background-color: {theme.rgba('#ffffff', 0.07)};
     color: #eaf0f6;
-    border: 1px solid rgba(255,255,255,0.18);
+    border: 1px solid {theme.rgba('#ffffff', 0.18)};
     border-radius: 7px;
     padding: 0 4px;
     font-size: 10px;
     font-weight: 700;
 }}
 QFrame#monthlySheet QPushButton#bannerBtn:hover {{
-    background-color: rgba(255,255,255,0.16);
-    border-color: rgba(255,255,255,0.35);
+    background-color: {theme.rgba('#ffffff', 0.16)};
+    border-color: {theme.rgba('#ffffff', 0.35)};
 }}
 QFrame#monthlySheet QPushButton#bannerBtn:pressed {{
-    background-color: rgba(255,255,255,0.24);
+    background-color: {theme.rgba('#ffffff', 0.24)};
 }}
 
 /* ---------- سربرگ‌های رنگی کارت‌ها ---------- */
 QFrame#monthlySheet QFrame#navyTitleBar {{
-    background-color: {NAVY};
+    background-color: {p['NAVY']};
     border-top-left-radius: {CARD_RADIUS}px;
     border-top-right-radius: {CARD_RADIUS}px;
 }}
 QFrame#monthlySheet QFrame#tealTitleBar {{
-    background-color: {TEAL};
+    background-color: {p['TEAL']};
     border-top-left-radius: {CARD_RADIUS}px;
     border-top-right-radius: {CARD_RADIUS}px;
 }}
 QFrame#monthlySheet QFrame#prioritySpacer {{
-    background-color: #ffffff;
-    border-bottom: 1px solid {SOFT_SEP};
+    background-color: {p['CARD_BG']};
+    border-bottom: 1px solid {p['SOFT_SEP']};
 }}
 QFrame#monthlySheet QFrame#priorityPanel {{
-    background-color: #ffffff;
+    background-color: {p['CARD_BG']};
     border-bottom-left-radius: {CARD_RADIUS}px;
     border-bottom-right-radius: {CARD_RADIUS}px;
 }}
 QFrame#monthlySheet QFrame#cardBody {{
-    background-color: #ffffff;
+    background-color: {p['CARD_BG']};
     border-bottom-left-radius: {CARD_RADIUS}px;
     border-bottom-right-radius: {CARD_RADIUS}px;
 }}
@@ -149,34 +138,34 @@ QFrame#monthlySheet QLabel#panelTitleLightSmall {{
     background: transparent;
 }}
 QFrame#monthlySheet QPushButton#addPriorityBtn {{
-    background-color: rgba(255,255,255,0.08);
+    background-color: {theme.rgba('#ffffff', 0.08)};
     color: #ffffff;
-    border: 1px solid rgba(255,255,255,0.28);
+    border: 1px solid {theme.rgba('#ffffff', 0.28)};
     border-radius: 6px;
     padding: 0px;
     font-size: 14px;
     font-weight: 900;
 }}
 QFrame#monthlySheet QPushButton#addPriorityBtn:hover {{
-    background-color: rgba(255,255,255,0.20);
+    background-color: {theme.rgba('#ffffff', 0.20)};
 }}
 QFrame#monthlySheet QPushButton#addPriorityBtn:pressed {{
-    background-color: rgba(255,255,255,0.28);
+    background-color: {theme.rgba('#ffffff', 0.28)};
 }}
 QFrame#monthlySheet QPushButton#addPriorityBtn:disabled {{
-    color: rgba(255,255,255,0.35);
-    border-color: rgba(255,255,255,0.12);
+    color: {theme.rgba('#ffffff', 0.35)};
+    border-color: {theme.rgba('#ffffff', 0.12)};
 }}
 
 /* ---------- ردیف‌های اولویت ---------- */
 QFrame#monthlySheet QFrame#priorityRow {{
     background: transparent;
     border: none;
-    border-bottom: 1px solid {SOFT_SEP};
+    border-bottom: 1px solid {p['SOFT_SEP']};
 }}
 QFrame#monthlySheet QLabel#priorityNum {{
-    color: {TEAL};
-    border: 1.5px solid {TEAL};
+    color: {teal};
+    border: 1.5px solid {teal};
     border-radius: 9px;
     font-size: 9px;
     font-weight: 800;
@@ -188,35 +177,35 @@ QFrame#monthlySheet QLineEdit {{
     border: none;
     border-radius: 0px;
     padding: 0px 2px;
-    color: {INK};
+    color: {p['INK']};
     font-size: 11px;
     font-weight: 600;
-    selection-background-color: {TEAL};
+    selection-background-color: {teal};
     selection-color: #ffffff;
 }}
 QFrame#monthlySheet QLineEdit:focus {{
-    background-color: rgba(31, 138, 138, 0.05);
+    background-color: {theme.rgba(teal, 0.05)};
 }}
 QFrame#monthlySheet QLineEdit#noteLine {{
     border: none;
-    border-bottom: 1px solid {LINE};
+    border-bottom: 1px solid {p['LINE']};
     border-radius: 0px;
     padding: 0px 2px;
     font-weight: 500;
 }}
 QFrame#monthlySheet QLineEdit#noteLine:focus {{
-    border-bottom: 1px solid {TEAL};
-    background-color: rgba(31, 138, 138, 0.04);
+    border-bottom: 1px solid {teal};
+    background-color: {theme.rgba(teal, 0.04)};
 }}
 QFrame#monthlySheet QLabel#monthPrefix {{
-    color: {MUTED}; font-size: 10px;
+    color: {p['MUTED']}; font-size: 10px;
 }}
 QFrame#monthlySheet QLabel#monthValue {{
-    color: {INK_SOFT}; font-size: 10px; font-weight: 700;
+    color: {p['INK_SOFT']}; font-size: 10px; font-weight: 700;
 }}
 QFrame#monthlySheet QPushButton#removePriorityBtn {{
     background: transparent;
-    color: {MUTED};
+    color: {p['MUTED']};
     border: none;
     border-radius: 5px;
     padding: 0px;
@@ -224,21 +213,21 @@ QFrame#monthlySheet QPushButton#removePriorityBtn {{
     font-weight: 800;
 }}
 QFrame#monthlySheet QPushButton#removePriorityBtn:hover {{
-    background-color: rgba(190, 60, 50, 0.14);
-    color: #a33a2e;
+    background-color: {theme.rgba(red, 0.14)};
+    color: {red};
 }}
 
 /* ---------- چک‌باکس عادت‌ها ---------- */
 QFrame#monthlySheet QCheckBox {{ background: transparent; spacing: 0px; }}
 QFrame#monthlySheet QCheckBox::indicator {{
     width: 13px; height: 13px; border-radius: 3px;
-    border: 1.5px solid {TEAL}; background: #ffffff;
+    border: 1.5px solid {teal}; background: #ffffff;
 }}
 QFrame#monthlySheet QCheckBox::indicator:hover {{
-    background-color: rgba(31, 138, 138, 0.10);
+    background-color: {theme.rgba(teal, 0.10)};
 }}
 QFrame#monthlySheet QCheckBox::indicator:checked {{
-    background-color: {TEAL}; border-color: {TEAL};
+    background-color: {teal}; border-color: {teal};
     image: url("{theme.asset_url('check.svg')}");
 }}
 
@@ -253,10 +242,10 @@ QFrame#monthlySheet QScrollBar:vertical {{
     background: transparent; width: 7px; margin: 0px;
 }}
 QFrame#monthlySheet QScrollBar::handle:vertical {{
-    background: #cbd9e2; border-radius: 3px; min-height: 28px;
+    background: {p['DAY_DISABLED']}; border-radius: 3px; min-height: 28px;
 }}
 QFrame#monthlySheet QScrollBar::handle:vertical:hover {{
-    background: {TEAL};
+    background: {teal};
 }}
 QFrame#monthlySheet QScrollBar::add-line:vertical,
 QFrame#monthlySheet QScrollBar::sub-line:vertical {{ height: 0px; }}
@@ -333,6 +322,7 @@ class MonthGrid(QWidget):
     def paintEvent(self, _event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        p = theme.monthly_palette()
         w, h, header_h, cell_w, cell_h = self._metrics()
 
         # برش گوشه‌های پایین کارت
@@ -347,17 +337,17 @@ class MonthGrid(QWidget):
         clip.closeSubpath()
         painter.setClipPath(clip)
 
-        painter.fillRect(QRectF(0, 0, w, h), QColor("#ffffff"))
+        painter.fillRect(QRectF(0, 0, w, h), QColor(p["CARD_BG"]))
 
         # ستون روزهای خارج از ماه (مثلاً ۳۱ در ماه ۳۰ روزه)
         for day in range(self.days_in_month + 1, self.cols + 1):
             painter.fillRect(QRectF(w - day * cell_w, 0, cell_w, h),
-                             QColor(DISABLED_BG))
+                             QColor(p["DISABLED_BG"]))
 
         # سایه یک‌درمیان ردیف‌ها (ردیف‌های فرد)
         for row in range(1, self.rows, 2):
             painter.fillRect(QRectF(0, header_h + row * cell_h, w, cell_h),
-                             QColor(ROW_ALT))
+                             QColor(p["ROW_ALT"]))
 
         # خانه‌های علامت‌خورده
         if self.plan is not None:
@@ -365,16 +355,18 @@ class MonthGrid(QWidget):
                 for day in range(1, self.days_in_month + 1):
                     if self.plan.is_marked(row, day):
                         painter.fillRect(self._cell_rect(row, day).adjusted(0.5, 0.5, -0.5, -0.5),
-                                         QColor(CHECK_TINT))
+                                         QColor(p["CHECK_TINT"]))
 
         # هایلایت خانه زیر موس
         if self._hover is not None:
             row, day = self._hover
+            hover_color = QColor(p["TEAL"])
+            hover_color.setAlpha(32)
             painter.fillRect(self._cell_rect(row, day).adjusted(0.5, 0.5, -0.5, -0.5),
-                             QColor(31, 138, 138, 32))
+                             hover_color)
 
         # خطوط شبکه روشن
-        line_pen = QPen(QColor(GRID_LINE))
+        line_pen = QPen(QColor(p["GRID_LINE"]))
         line_pen.setWidthF(0.8)
         painter.setPen(line_pen)
         for i in range(self.cols + 1):
@@ -388,7 +380,7 @@ class MonthGrid(QWidget):
 
         # تیک خانه‌های علامت‌خورده
         if self.plan is not None:
-            check_pen = QPen(QColor(TEAL), 1.8, Qt.PenStyle.SolidLine,
+            check_pen = QPen(QColor(p["TEAL"]), 1.8, Qt.PenStyle.SolidLine,
                              Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
             painter.setPen(check_pen)
             painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -458,6 +450,7 @@ class MonthGridHeader(QWidget):
     def paintEvent(self, _event):
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        p = theme.monthly_palette()
         w = float(max(1, self.width()))
 
         # نوار عنوان فیروزه‌ای با گوشه‌های بالایی گرد
@@ -470,7 +463,7 @@ class MonthGridHeader(QWidget):
         bar.quadTo(w, 0, w, r)
         bar.lineTo(w, float(TITLE_BAR_H))
         bar.closeSubpath()
-        painter.fillPath(bar, QColor(TEAL))
+        painter.fillPath(bar, QColor(p["TEAL"]))
 
         # عنوان نوار (راست‌چین)
         title_font = QFont(self.font())
@@ -485,8 +478,8 @@ class MonthGridHeader(QWidget):
 
         # نوار شماره روزها
         strip_top = float(TITLE_BAR_H)
-        painter.fillRect(QRectF(0, strip_top, w, float(DAY_STRIP_H)), QColor(STRIP_BG))
-        painter.setPen(QPen(QColor(SOFT_SEP), 1.0))
+        painter.fillRect(QRectF(0, strip_top, w, float(DAY_STRIP_H)), QColor(p["STRIP_BG"]))
+        painter.setPen(QPen(QColor(p["SOFT_SEP"]), 1.0))
         painter.drawLine(QPointF(0, strip_top + DAY_STRIP_H - 0.5),
                          QPointF(w, strip_top + DAY_STRIP_H - 0.5))
 
@@ -501,11 +494,11 @@ class MonthGridHeader(QWidget):
             if self.today_day == day and not disabled:
                 pill = num_rect.adjusted(2.5, 4.0, -2.5, -4.0)
                 painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(QColor(TEAL))
+                painter.setBrush(QColor(p["TEAL"]))
                 painter.drawRoundedRect(pill, 7, 7)
                 painter.setPen(QColor("#ffffff"))
             else:
-                painter.setPen(QColor("#b9c7d3") if disabled else QColor(INK))
+                painter.setPen(QColor(p["DAY_DISABLED"]) if disabled else QColor(p["INK"]))
             painter.drawText(num_rect, Qt.AlignmentFlag.AlignCenter,
                              jalali.to_persian_digits(day))
         painter.end()
@@ -542,10 +535,10 @@ class MonthlyPlanPage(QWidget):
         # ---- برگه روشن پلنر ماهانه
         self.sheet = QFrame()
         self.sheet.setObjectName("monthlySheet")
-        self.sheet.setStyleSheet(_SHEET_QSS)
+        self.sheet.setStyleSheet(_sheet_qss())
         self.sheet.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         pal = self.sheet.palette()
-        placeholder = QColor(PLACEHOLDER)
+        placeholder = QColor(theme.monthly_palette()["PLACEHOLDER"])
         pal.setColor(QPalette.ColorRole.PlaceholderText, placeholder)
         self.sheet.setPalette(pal)
         self.sheet.setAccessibleName("پلنر ماهانه")

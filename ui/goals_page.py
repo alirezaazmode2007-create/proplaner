@@ -362,7 +362,7 @@ class GoalsPage(QWidget):
             if g.target_date:
                 label, kind = jalali.deadline_label(g.target_date)
                 color = {"overdue": theme.RED, "today": theme.ORANGE,
-                         "soon": "#fbbf24"}.get(kind, theme.TEXT_DIM)
+                         "soon": theme.YELLOW}.get(kind, theme.TEXT_DIM)
                 meta.append(f"<span style='color:{color}'>⏰ {label} • "
                             f"{jalali.format_jalali(g.target_date)}</span>")
             if g.done:

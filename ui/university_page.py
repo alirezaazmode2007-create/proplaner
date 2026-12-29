@@ -16,13 +16,6 @@ from ..core import models, jalali
 from . import charts, theme
 from .widgets import KpiCard, SectionHeader, dialog_buttons, make_card
 
-GRADE_COLORS = [
-    (17.0, theme.GREEN),
-    (14.0, "#fbbf24"),
-    (10.0, theme.ORANGE),
-    (-1, theme.RED),
-]
-
 
 def _fa(text) -> str:
     return jalali.to_persian_digits(str(text))
@@ -35,9 +28,12 @@ def _fa_num(value: float, digits: int = 2) -> str:
 def grade_color(g: float | None) -> str:
     if g is None or g <= 0:
         return theme.TEXT_DIM
-    for threshold, color in GRADE_COLORS:
-        if g >= threshold:
-            return color
+    if g >= 17.0:
+        return theme.GREEN
+    if g >= 14.0:
+        return theme.YELLOW
+    if g >= 10.0:
+        return theme.ORANGE
     return theme.RED
 
 
@@ -129,7 +125,7 @@ class UniversityPage(QWidget):
         kpis = QHBoxLayout()
         self.kpi_gpa = KpiCard("معدل کل وزنی", "🎓", theme.GREEN)
         self.kpi_credits = KpiCard("واحد گذرانده", "📚", theme.BLUE)
-        self.kpi_semesters = KpiCard("تعداد ترم", "🗓", "#e879f9")
+        self.kpi_semesters = KpiCard("تعداد ترم", "🗓", theme.PINK)
         self.kpi_courses = KpiCard("کل دروس", "📝", theme.ORANGE)
         for k in (self.kpi_gpa, self.kpi_credits, self.kpi_semesters, self.kpi_courses):
             kpis.addWidget(k)

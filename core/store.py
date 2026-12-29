@@ -24,7 +24,7 @@ DEFAULT_STORE: dict = {
     "monthly_plans": [],
     "settings": {
         "active_roadmap_id": "",
-        "theme": "dark",
+        "theme": "violet",
         "pomodoro_work": 25,
         "pomodoro_break": 5,
         "daily_goal_minutes": 120,

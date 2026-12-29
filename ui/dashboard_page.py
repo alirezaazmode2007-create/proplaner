@@ -53,7 +53,7 @@ class DashboardPage(QWidget):
         self.kpi_tasks = KpiCard("تسک‌های انجام‌شده", "✅", theme.GREEN)
         self.kpi_gpa = KpiCard("معدل کل", "🎓", theme.BLUE)
         self.kpi_study = KpiCard("مطالعه امروز", "⏱", theme.ORANGE)
-        self.kpi_plan = KpiCard("برنامه امروز", "📅", "#e879f9")
+        self.kpi_plan = KpiCard("برنامه امروز", "📅", theme.PINK)
         self.kpi_deadline = KpiCard("ددلاین‌های ۳۰ روز آینده", "⚠️", theme.RED)
         self._kpi_cards = [self.kpi_progress, self.kpi_tasks, self.kpi_gpa,
                            self.kpi_study, self.kpi_plan, self.kpi_deadline]

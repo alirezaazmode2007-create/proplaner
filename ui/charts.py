@@ -14,13 +14,6 @@ from PyQt6.QtWidgets import QSizePolicy, QWidget
 from ..core import jalali
 from . import theme
 
-BG = "#1a1e2e"
-FG = "#e8eaf2"
-DIM = "#8b91a8"
-GRID = "#2e3450"
-TRACK = "#222740"
-BG_ELEV_C = "#222740"
-
 _ALIGN_RIGHT = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
 _ALIGN_LEFT = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
 _ALIGN_CENTER = Qt.AlignmentFlag.AlignCenter
@@ -71,7 +64,7 @@ class ChartCanvas(QWidget):
         painter.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
         if self._draw_fn is None:
             painter.setFont(_font(self, 13))
-            painter.setPen(QColor(DIM))
+            painter.setPen(QColor(theme.TEXT_DIM))
             painter.drawText(QRectF(self.rect()), _ALIGN_CENTER, self._empty_text)
         else:
             self._draw_fn(painter, QRectF(self.rect()))
@@ -105,7 +98,7 @@ def barh_phases(canvas: ChartCanvas, labels: list[str], values: list[float],
     def draw(p: QPainter, rect: QRectF):
         w, h = rect.width(), rect.height()
         p.setFont(_font(canvas, 13, True))
-        p.setPen(QColor(FG))
+        p.setPen(QColor(theme.TEXT))
         p.drawText(QRectF(0, 2, w, 22), _ALIGN_RIGHT, "پیشرفت فازها")
 
         top = 30.0
@@ -127,13 +120,13 @@ def barh_phases(canvas: ChartCanvas, labels: list[str], values: list[float],
             by = cy - bar_h / 2
 
             # برچسب فاز (راست)
-            p.setPen(QColor(FG))
+            p.setPen(QColor(theme.TEXT))
             text = fm.elidedText(label, Qt.TextElideMode.ElideRight, int(label_w))
             p.drawText(QRectF(w - label_w, row_top, label_w, row_h), _ALIGN_RIGHT, text)
 
             # مسیر میله
             p.setPen(Qt.PenStyle.NoPen)
-            p.setBrush(QColor(TRACK))
+            p.setBrush(QColor(theme.BG_ELEV))
             p.drawRoundedRect(QRectF(bar_x0, by, bar_w, bar_h), bar_h / 2, bar_h / 2)
 
             # میله پر (از راست به چپ)
@@ -145,7 +138,7 @@ def barh_phases(canvas: ChartCanvas, labels: list[str], values: list[float],
                 p.drawRoundedRect(QRectF(bar_x1 - fill_w, by, fill_w, bar_h), radius, radius)
 
             # درصد (چپ)
-            p.setPen(QColor(FG))
+            p.setPen(QColor(theme.TEXT))
             p.drawText(QRectF(0, row_top, pct_w, row_h), _ALIGN_LEFT,
                        jalali.to_persian_digits(f"{val:.0f}٪"))
 
@@ -170,9 +163,9 @@ def donut_status(canvas: ChartCanvas, done: int, in_progress: int, not_done: int
         total = done + in_progress + not_done
 
         p.setBrush(Qt.BrushStyle.NoBrush)
-        p.setPen(QPen(QColor(GRID), ring_w, Qt.PenStyle.SolidLine, Qt.PenCapStyle.FlatCap))
+        p.setPen(QPen(QColor(theme.BORDER), ring_w, Qt.PenStyle.SolidLine, Qt.PenCapStyle.FlatCap))
         p.drawEllipse(box)
-        segments = [(done, theme.GREEN), (in_progress, theme.ORANGE), (not_done, "#3a4060")]
+        segments = [(done, theme.GREEN), (in_progress, theme.ORANGE), (not_done, theme.CHART_NOT_DONE)]
         if total > 0:
             start = 90 * 16
             for val, col in segments:
@@ -184,11 +177,11 @@ def donut_status(canvas: ChartCanvas, done: int, in_progress: int, not_done: int
                 start += span
 
         pct = (done / total * 100.0) if total else 0.0
-        p.setPen(QColor(FG))
+        p.setPen(QColor(theme.TEXT))
         p.setFont(_font(canvas, 20, True))
         p.drawText(QRectF(cx - d / 2, cy - 25, d, 28), _ALIGN_CENTER,
                    jalali.to_persian_digits(f"{pct:.0f}٪"))
-        p.setPen(QColor(DIM))
+        p.setPen(QColor(theme.TEXT_DIM))
         p.setFont(_font(canvas, 10))
         p.drawText(QRectF(cx - d / 2, cy + 3, d, 18), _ALIGN_CENTER, "انجام شده")
 
@@ -199,7 +192,7 @@ def donut_status(canvas: ChartCanvas, done: int, in_progress: int, not_done: int
         text_w = max(10.0, text_right - lx)
         rows = [("انجام شد", done, theme.GREEN),
                 ("در حال انجام", in_progress, theme.ORANGE),
-                ("شروع نشده", not_done, "#3a4060")]
+                ("شروع نشده", not_done, theme.CHART_NOT_DONE)]
         row_h = 24.0
         top = cy - row_h * 1.5
         p.setFont(_font(canvas, 11))
@@ -209,7 +202,7 @@ def donut_status(canvas: ChartCanvas, done: int, in_progress: int, not_done: int
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(QColor(col))
             p.drawEllipse(QPointF(dot_x, ry), 4.5, 4.5)
-            p.setPen(QColor(FG))
+            p.setPen(QColor(theme.TEXT))
             text = fm.elidedText(f"{label}: {jalali.to_persian_digits(val)}",
                                  Qt.TextElideMode.ElideRight, int(text_w))
             p.drawText(QRectF(lx, ry - row_h / 2, text_w, row_h), _ALIGN_RIGHT, text)
@@ -234,7 +227,7 @@ def gpa_trend(canvas: ChartCanvas, labels: list[str], gpas: list[float]):
     def draw(p: QPainter, rect: QRectF):
         w, h = rect.width(), rect.height()
         p.setFont(_font(canvas, 13, True))
-        p.setPen(QColor(FG))
+        p.setPen(QColor(theme.TEXT))
         p.drawText(QRectF(0, 2, w, 22), _ALIGN_RIGHT, "روند معدل ترم‌ها")
 
         left, right, top, bottom = 36.0, 16.0, 36.0, 34.0
@@ -245,9 +238,9 @@ def gpa_trend(canvas: ChartCanvas, labels: list[str], gpas: list[float]):
         fm = p.fontMetrics()
         for val in (0, 5, 10, 15, 20):
             y = plot.bottom() - plot.height() * val / 20.0
-            p.setPen(QPen(QColor(GRID), 1))
+            p.setPen(QPen(QColor(theme.BORDER), 1))
             p.drawLine(QPointF(plot.left(), y), QPointF(plot.right(), y))
-            p.setPen(QColor(DIM))
+            p.setPen(QColor(theme.TEXT_DIM))
             p.drawText(QRectF(0, y - 8, left - 6, 16), _ALIGN_RIGHT,
                        jalali.to_persian_digits(val))
 
@@ -263,7 +256,7 @@ def gpa_trend(canvas: ChartCanvas, labels: list[str], gpas: list[float]):
         slot = plot.width() / max(1, n)
         for x, lab in zip(xs, labels):
             text = fm.elidedText(lab, Qt.TextElideMode.ElideRight, max(24, int(slot - 4)))
-            p.setPen(QColor(DIM))
+            p.setPen(QColor(theme.TEXT_DIM))
             p.drawText(QRectF(x - slot / 2, plot.bottom() + 6, slot, 18), _ALIGN_TOP_CENTER, text)
 
         # سایه زیر خط
@@ -283,10 +276,10 @@ def gpa_trend(canvas: ChartCanvas, labels: list[str], gpas: list[float]):
         p.setFont(_font(canvas, 10, True))
         for pt, g in zip(pts, gpas):
             p.setPen(QPen(QColor(theme.ACCENT_2), 2.2))
-            p.setBrush(QColor(BG))
+            p.setBrush(QColor(theme.BG_CARD))
             p.drawEllipse(pt, 4.5, 4.5)
             label_y = pt.y() - 24 if pt.y() - 24 > 24 else pt.y() + 8
-            p.setPen(QColor(FG))
+            p.setPen(QColor(theme.TEXT))
             p.drawText(QRectF(pt.x() - 30, label_y, 60, 16), _ALIGN_CENTER, _fa_num(f"{g:.2f}"))
 
     canvas.set_draw(draw)
@@ -309,7 +302,7 @@ def heatmap_activity(canvas: ChartCanvas, minutes_by_day: dict[_dt.date, int], d
         p.setFont(_font(canvas, 13, True))
         if p.fontMetrics().horizontalAdvance(title) > w:
             p.setFont(_font(canvas, 12, True))  # کارت‌های باریک‌تر (۱۱۲۰)
-        p.setPen(QColor(FG))
+        p.setPen(QColor(theme.TEXT))
         p.drawText(QRectF(0, 2, w, 22), _ALIGN_RIGHT, title)
 
         area = QRectF(8.0, 32.0, max(20.0, w - 16.0), max(20.0, h - 32.0 - 26.0))
@@ -330,7 +323,7 @@ def heatmap_activity(canvas: ChartCanvas, minutes_by_day: dict[_dt.date, int], d
                 color = QColor(theme.GREEN)
                 color.setAlphaF(max(0.0, min(1.0, ratio)))
             else:
-                color = QColor(TRACK)
+                color = QColor(theme.BG_ELEV)
             p.setBrush(color)
             p.drawRoundedRect(cell, 3.0, 3.0)
 
@@ -350,7 +343,7 @@ def heatmap_activity(canvas: ChartCanvas, minutes_by_day: dict[_dt.date, int], d
             squares_w = 4 * sq + 3 * sq_gap
             cluster_w = w_kam + label_gap + squares_w + label_gap + w_ziad
             cluster_left = w - cluster_w
-            p.setPen(QColor(DIM))
+            p.setPen(QColor(theme.TEXT_DIM))
             p.drawText(QRectF(w - w_kam, text_top, w_kam, text_h), _ALIGN_RIGHT, "کم")
             squares_right = w - w_kam - label_gap
             p.setPen(Qt.PenStyle.NoPen)
@@ -361,7 +354,7 @@ def heatmap_activity(canvas: ChartCanvas, minutes_by_day: dict[_dt.date, int], d
                 sx = squares_right - j * (sq + sq_gap) - sq
                 p.drawRoundedRect(QRectF(sx, legend_mid - sq / 2.0, sq, sq), 2.0, 2.0)
             ziad_right = squares_right - squares_w - label_gap
-            p.setPen(QColor(DIM))
+            p.setPen(QColor(theme.TEXT_DIM))
             p.drawText(QRectF(ziad_right - w_ziad, text_top, w_ziad, text_h), _ALIGN_RIGHT, "زیاد")
             # «بیشترین» در سمت چپ؛ اگر جا نبود نسخه کوتاه و در نهایت حذف می‌شود
             text_left = 8.0
@@ -373,7 +366,7 @@ def heatmap_activity(canvas: ChartCanvas, minutes_by_day: dict[_dt.date, int], d
             elif avail >= fm.horizontalAdvance(short):
                 p.drawText(QRectF(text_left, text_top, avail, text_h), _ALIGN_LEFT, short)
         else:
-            p.setPen(QColor(DIM))
+            p.setPen(QColor(theme.TEXT_DIM))
             p.drawText(QRectF(8.0, text_top, max(20.0, w - 16.0), text_h), _ALIGN_LEFT,
                        "این روزها مطالعه‌ای ثبت نشده")
 

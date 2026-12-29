@@ -9,6 +9,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspa
 
 from pro_planner.core import jalali, models, store  # noqa: E402
 from pro_planner.features import reports  # noqa: E402
+from pro_planner.ui import theme  # noqa: E402
 
 PROJECT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 PARENT = os.path.dirname(PROJECT)
@@ -659,6 +660,42 @@ def test_monthly_plan_extra_rows():
     print("  monthly plan extra rows OK")
 
 
+def test_themes_core():
+    """تم‌های رنگ: حداقل ۴ پالت متمایز، سازگاری مقدار قدیمی dark، ذخیره در استور."""
+    names = theme.theme_names()
+    assert len(names) >= 4 and len(set(names)) == len(names), names
+    assert theme.DEFAULT_THEME in names
+    assert theme.resolve_theme("dark") == theme.DEFAULT_THEME
+    assert theme.resolve_theme("نامعتبر") == theme.DEFAULT_THEME
+    accents = {theme.THEMES[n]["tokens"]["ACCENT"] for n in names}
+    assert len(accents) == len(names)
+    monthly_teals = {theme.THEMES[n]["monthly"]["TEAL"] for n in names}
+    assert len(monthly_teals) == len(names)
+
+    original = theme.current_theme()
+    try:
+        for name in names:
+            assert theme.set_theme(name) == name
+            assert theme.current_theme() == name
+            token = theme.THEMES[name]["tokens"]
+            assert theme.ACCENT == token["ACCENT"]
+            assert theme.BG == token["BG"]
+            assert theme.monthly_palette()["TEAL"] == theme.THEMES[name]["monthly"]["TEAL"]
+            qss = theme.stylesheet()
+            assert token["ACCENT"] in qss and token["BG"] in qss
+            assert token["BG_CARD"] in qss
+    finally:
+        theme.set_theme(original)
+
+    with tempfile.TemporaryDirectory() as tmp:
+        st = store.Store(tmp)
+        assert st.settings["theme"] == theme.DEFAULT_THEME
+        st.settings["theme"] = "ocean"
+        st.save()
+        assert store.Store(tmp).settings["theme"] == "ocean"
+    print("  themes core OK:", "، ".join(theme.theme_label(n) for n in names))
+
+
 def test_reports_core():
     """گزارش HTML/CSV: بدون رودمپ/ددلاین، ارقام فارسی، وضعیت دروس."""
     with tempfile.TemporaryDirectory() as tmp:
@@ -713,6 +750,20 @@ def test_reports_core():
         assert "معدل ۱۲٫۰۰" in txt or "۱۲٫۰۰" in txt
         assert "امروز" in txt or "روز دیگر" in txt  # ددلاین نزدیک ۲ روز دیگر
 
+        # محتوای گزارش PDF هم از همان داده‌ها ساخته می‌شود (HTML چاپی برای QTextDocument)
+        pdf_html = reports._pdf_report_html(st, "#1f8a8a", "#17243a", "Tahoma")
+        for needle in ("گزارش پلنر حرفه‌ای", "رودمپ تست", "تسک جاری", "تسک انجام",
+                       "انجام شد", "در حال انجام", "شروع نشده", "گذرانده", "مردود",
+                       "جاری", "هدف تست", "دستاورد تست", "۱۲٫۰۰"):
+            assert needle in pdf_html, needle
+        assert "رودمپ غیرفعال" not in pdf_html and "تسک مخفی" not in pdf_html
+        empty_pdf_html = reports._pdf_report_html(empty, "#1f8a8a", "#17243a", "Tahoma")
+        for needle in ("گزارش پلنر حرفه‌ای", "رودمپی ثبت نشده است",
+                       "ددلاینی در پیش نیست", "درسی ثبت نشده"):
+            assert needle in empty_pdf_html, needle
+        empty_rm_pdf_html = reports._pdf_report_html(empty_rm, "#1f8a8a", "#17243a", "Tahoma")
+        assert "تسکی ثبت نشده" in empty_rm_pdf_html
+
         csv_path = os.path.join(tmp, "tasks.csv")
         reports.export_tasks_csv(st, csv_path)
         csv_txt = open(csv_path, encoding="utf-8-sig").read()
@@ -761,4 +812,6 @@ if __name__ == "__main__":
     test_monthly_plan_extra_rows()
     print("test_reports_core:")
     test_reports_core()
+    print("test_themes_core:")
+    test_themes_core()
     print("\nALL CORE TESTS PASSED ✅")

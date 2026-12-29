@@ -193,9 +193,9 @@ class DayCell(QFrame):
             return
         is_today = self.day == _dt.date.today()
         if selected:
-            border, bg = f"2px solid {theme.ACCENT}", "#262c4a"
+            border, bg = f"2px solid {theme.ACCENT}", theme.BG_SELECTED
         elif is_today:
-            border, bg = f"2px solid {theme.ACCENT_2}", "#20263e"
+            border, bg = f"2px solid {theme.ACCENT_2}", theme.BG_TODAY
         else:
             border, bg = f"1px solid {theme.BORDER}", theme.BG_CARD
         self.setStyleSheet(

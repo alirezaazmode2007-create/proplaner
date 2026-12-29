@@ -1,4 +1,4 @@
-"""گزارش‌گیری — خروجی HTML حرفه‌ای RTL و CSV."""
+"""گزارش‌گیری — خروجی PDF/HTML راست‌به‌چپ و CSV."""
 from __future__ import annotations
 
 import csv
@@ -174,6 +174,315 @@ def export_html_report(store, path: str) -> str:
 </body></html>"""
     with open(path, "w", encoding="utf-8") as f:
         f.write(doc)
+    return path
+
+
+def _darken_hex(color: str, factor: float = 0.3) -> str:
+    """تیره‌کردن رنگ HEX برای خوانایی بهتر روی کاغذ سفید."""
+    h = str(color or "").strip().lstrip("#")
+    if len(h) == 3:
+        h = "".join(ch * 2 for ch in h)
+    try:
+        r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+    except (ValueError, IndexError):
+        return "#17243a"
+    k = max(0.0, min(1.0, 1.0 - float(factor)))
+    return f"#{int(round(r * k)):02x}{int(round(g * k)):02x}{int(round(b * k)):02x}"
+
+
+def _pdf_report_html(store, accent: str, accent2: str, family: str) -> str:
+    """بدنه HTML گزارش چاپی روشن و راست‌به‌چپ برای تبدیل به PDF."""
+    today = _dt.date.today()
+    num_color = _darken_hex(accent, 0.2)
+    heading_color = _darken_hex(accent2, 0.4)
+    active = store.active_roadmap()
+    stats = {"total": 0, "done": 0, "in_progress": 0, "not_done": 0, "progress": 0.0}
+    total_done = total_all = 0
+    if active:
+        stats = active.stats()
+        total_done = stats["done"]
+        total_all = stats["total"]
+    uni = store.university
+    gpa = uni.overall_gpa()
+
+    def fa_pct(value) -> str:
+        return f"{_fa(int(round(float(value))))}٪"
+
+    # --- کارت‌های خلاصه
+    kpis = [
+        (fa_pct(stats["progress"]), "پیشرفت رودمپ فعال"),
+        (f"{_fa(total_done)} / {_fa(total_all)}", "تسک انجام‌شده (رودمپ فعال)"),
+        (_fa_num(gpa) if gpa else "—", "معدل کل"),
+        (_fa(uni.total_passed_credits()), "واحد گذرانده"),
+    ]
+    kpi_cells = "".join(
+        f"""<td width="25%" align="center" bgcolor="#f1f6fa" style="padding:10px;">
+              <div style="font-size:20pt; font-weight:800; color:{num_color};">{val}</div>
+              <div style="font-size:8.5pt; color:#5c718a;">{label}</div>
+            </td>""" for val, label in kpis)
+    kpi_table = (f'<table width="100%" cellspacing="6" cellpadding="0">'
+                 f'<tr>{kpi_cells}</tr></table>')
+
+    # --- بخش رودمپ فعال
+    if active:
+        phase_rows = ""
+        for phase in active.phases:
+            pct = max(0.0, min(100.0, float(phase.progress())))
+            color = active.color or accent
+            if pct <= 0:
+                bar = (f'<table width="100%" cellspacing="0" cellpadding="0"><tr>'
+                       f'<td bgcolor="#e6edf3" height="10">&nbsp;</td></tr></table>')
+            elif pct >= 100:
+                bar = (f'<table width="100%" cellspacing="0" cellpadding="0"><tr>'
+                       f'<td bgcolor="{color}" height="10">&nbsp;</td></tr></table>')
+            else:
+                bar = (f'<table width="100%" cellspacing="0" cellpadding="0"><tr>'
+                       f'<td width="{pct:.0f}%" bgcolor="{color}" height="10">&nbsp;</td>'
+                       f'<td width="{100 - pct:.0f}%" bgcolor="#e6edf3" height="10">&nbsp;</td>'
+                       f'</tr></table>')
+            phase_rows += (
+                f'<tr>'
+                f'<td width="34%" style="padding:3px 0;">{html.escape(phase.name)}</td>'
+                f'<td width="54%" style="padding:3px 8px;">{bar}</td>'
+                f'<td width="12%" align="left" style="padding:3px 0;">{fa_pct(pct)}</td>'
+                f'</tr>')
+        phases_html = (
+            f'<table width="100%" cellspacing="0" cellpadding="0">{phase_rows}</table>'
+            if phase_rows else '<p style="color:#7c8a9c;">فازی ثبت نشده</p>')
+
+        task_rows = ""
+        idx = 0
+        for phase in active.phases:
+            for task in phase.tasks:
+                bg = "#ffffff" if idx % 2 == 0 else "#f7fafc"
+                idx += 1
+                status_fa = models.STATUS_LABELS.get(task.status, task.status)
+                status_color = {
+                    models.STATUS_DONE: "#15803d",
+                    models.STATUS_IN_PROGRESS: "#b45309",
+                }.get(task.status, "#6b7a8f")
+                deadline = (jalali.format_jalali(task.deadline)
+                            if task.deadline else "—")
+                task_rows += (
+                    f'<tr bgcolor="{bg}">'
+                    f'<td style="padding:5px 6px;">{html.escape(phase.name)}</td>'
+                    f'<td style="padding:5px 6px;">{html.escape(task.activity)}</td>'
+                    f'<td style="padding:5px 6px;"><font color="{status_color}">'
+                    f'{html.escape(status_fa)}</font></td>'
+                    f'<td style="padding:5px 6px;">{fa_pct(task.effective_progress())}</td>'
+                    f'<td style="padding:5px 6px;">{deadline}</td>'
+                    f'</tr>')
+        if not task_rows:
+            task_rows = ('<tr><td colspan="5" align="center" style="padding:8px; '
+                         'color:#7c8a9c;">تسکی ثبت نشده</td></tr>')
+        task_table = (
+            '<table width="100%" cellspacing="0" cellpadding="0">'
+            '<tr bgcolor="#e8eef4">'
+            '<td width="19%" style="padding:6px;"><b>فاز</b></td>'
+            '<td width="37%" style="padding:6px;"><b>فعالیت</b></td>'
+            '<td width="14%" style="padding:6px;"><b>وضعیت</b></td>'
+            '<td width="10%" style="padding:6px;"><b>پیشرفت</b></td>'
+            '<td width="20%" style="padding:6px;"><b>ددلاین</b></td>'
+            f'</tr>{task_rows}</table>')
+        rm_html = f"""
+<h2 style="color:{heading_color}; font-size:14pt;">رودمپ: {html.escape(active.name)}</h2>
+<p style="font-size:11pt; margin:2px 0 8px 0;">
+  <b>پیشرفت کل: {fa_pct(stats['progress'])}</b>
+  — {_fa(stats['done'])} از {_fa(stats['total'])} تسک انجام‌شده
+</p>
+{phases_html}
+<p style="margin-top:10px; font-size:11pt;"><b>تسک‌ها</b></p>
+{task_table}
+"""
+    else:
+        rm_html = f"""
+<h2 style="color:{heading_color}; font-size:14pt;">رودمپ فعال</h2>
+<p style="background-color:#f1f6fa; padding:10px;">رودمپی ثبت نشده است</p>
+"""
+
+    # --- ددلاین‌های پیش‌رو (امروز تا ۳۰ روز آینده) + عقب‌افتاده‌ها
+    upcoming_all = store.upcoming_deadlines(30)
+    upcoming = [x for x in upcoming_all if 0 <= x[2] <= 30]
+    overdue = [x for x in upcoming_all if x[2] < 0]
+    dl_items = []
+    for task, rm_name, days in overdue[:10]:
+        dl_items.append(
+            f'<p style="margin:3px 0;">• {html.escape(task.activity)} '
+            f'<font color="#b91c1c">عقب‌افتاده ({_fa(abs(days))} روز) — '
+            f'{html.escape(rm_name)}</font></p>')
+    for task, rm_name, days in upcoming[:10]:
+        when = "امروز" if days == 0 else f"{_fa(days)} روز دیگر"
+        dl_items.append(
+            f'<p style="margin:3px 0;">• {html.escape(task.activity)} '
+            f'<font color="#b45309">{when} — {html.escape(rm_name)}</font></p>')
+    dl_heading = "ددلاین‌های ۳۰ روز آینده" + (
+        f" و {_fa(len(overdue))} عقب‌افتاده" if overdue else "")
+    dl_html = "".join(dl_items) or \
+        '<p style="color:#6b7a8f;">ددلاینی در پیش نیست</p>'
+
+    # --- دانشگاه
+    uni_rows = ""
+    idx = 0
+    for semester in uni.semesters:
+        for course in semester.courses:
+            bg = "#ffffff" if idx % 2 == 0 else "#f7fafc"
+            idx += 1
+            grade = "—" if not course.has_grade else _fa_num(course.grade or 0)
+            color = "#15803d" if course.is_passed else (
+                "#b91c1c" if course.is_failed else "#6b7a8f")
+            uni_rows += (
+                f'<tr bgcolor="{bg}">'
+                f'<td style="padding:5px 6px;">{html.escape(semester.name)}</td>'
+                f'<td style="padding:5px 6px;">{html.escape(course.name)}</td>'
+                f'<td style="padding:5px 6px;">{_fa(course.credits)}</td>'
+                f'<td style="padding:5px 6px;">{grade}</td>'
+                f'<td style="padding:5px 6px;"><font color="{color}">'
+                f'{html.escape(course.status_label)}</font></td>'
+                f'</tr>')
+    if not uni_rows:
+        uni_rows = ('<tr><td colspan="5" align="center" style="padding:8px; '
+                    'color:#7c8a9c;">درسی ثبت نشده</td></tr>')
+    uni_table = (
+        '<table width="100%" cellspacing="0" cellpadding="0">'
+        '<tr bgcolor="#e8eef4">'
+        '<td width="22%" style="padding:6px;"><b>ترم</b></td>'
+        '<td width="36%" style="padding:6px;"><b>درس</b></td>'
+        '<td width="10%" style="padding:6px;"><b>واحد</b></td>'
+        '<td width="12%" style="padding:6px;"><b>نمره</b></td>'
+        '<td width="20%" style="padding:6px;"><b>وضعیت</b></td>'
+        f'</tr>{uni_rows}</table>')
+
+    # --- اهداف و دستاوردها
+    goal_lines = []
+    for goal in store.goals:
+        extra = " — انجام شد" if goal.done else ""
+        target = (f" — {jalali.format_jalali(goal.target_date)}"
+                  if goal.target_date else "")
+        goal_lines.append(
+            f'<p style="margin:3px 0;">• <b>{html.escape(goal.title)}</b> — '
+            f'{_fa(goal.progress_pct)}٪{extra}{target}</p>')
+    goals_html = "".join(goal_lines) or \
+        '<p style="color:#6b7a8f;">ثبت نشده</p>'
+
+    ach_lines = []
+    for ach in store.achievements:
+        when = (jalali.format_jalali(ach.date, with_weekday=True)
+                if ach.date else "—")
+        ach_lines.append(
+            f'<p style="margin:3px 0;">• <b>{html.escape(ach.title)}</b> — {when}</p>')
+    ach_html = "".join(ach_lines) or \
+        '<p style="color:#6b7a8f;">ثبت نشده</p>'
+
+    gpa_text = _fa_num(gpa) if gpa else "—"
+    title_date = jalali.format_jalali(today, with_weekday=True)
+    return f"""<!DOCTYPE html>
+<html dir="rtl" lang="fa"><head><meta charset="utf-8"><style>
+body {{ font-family: '{family}'; font-size: 10.5pt; color: #1f2937; }}
+h2 {{ margin-top: 14px; margin-bottom: 4px; }}
+p {{ margin: 4px 0; }}
+</style></head><body dir="rtl">
+<table width="100%" cellspacing="0" cellpadding="0" bgcolor="#17243a">
+  <tr><td style="padding:16px 18px;">
+    <div style="font-size:21pt; font-weight:800; color:#ffffff;">گزارش پلنر حرفه‌ای</div>
+    <div style="font-size:9.5pt; color:#c2cedf; margin-top:4px;">{title_date}</div>
+  </td></tr>
+</table>
+<p style="margin:6px 0;"></p>
+{kpi_table}
+
+{rm_html}
+
+<h2 style="color:{heading_color}; font-size:14pt;">{dl_heading}</h2>
+{dl_html}
+
+<h2 style="color:{heading_color}; font-size:14pt;">وضعیت دانشگاه (معدل {gpa_text})</h2>
+{uni_table}
+
+<h2 style="color:{heading_color}; font-size:14pt;">هدف‌ها</h2>
+{goals_html}
+
+<h2 style="color:{heading_color}; font-size:14pt;">دستاوردها</h2>
+{ach_html}
+</body></html>"""
+
+
+def _pick_report_font() -> str:
+    """انتخاب بهترین فونت فارسی نصب‌شده روی سیستم برای گزارش PDF."""
+    from PyQt6.QtGui import QFontDatabase
+    available = set(QFontDatabase.families())
+    for candidate in ("Vazirmatn", "IRANSans", "IRANSansX", "Tahoma", "Arial",
+                      "DejaVu Sans", "Noto Sans Arabic"):
+        if candidate in available:
+            return candidate
+    return "Tahoma"
+
+
+def export_pdf_report(store, path: str, accent: str = "#1f8a8a",
+                      accent2: str = "#17243a") -> str:
+    """ساخت گزارش کامل PDF (A4 عمودی، راست‌به‌چپ، چندصفحه‌ای) از داده‌های استور."""
+    # ایمپورت تنبل PyQt تا هسته/تست‌های غیررسمی به Qt وابسته نشوند
+    from PyQt6.QtCore import QMarginsF, QRectF, QSizeF, Qt
+    from PyQt6.QtGui import (
+        QColor, QFont, QPageLayout, QPageSize, QPainter, QPdfWriter, QTextDocument,
+    )
+
+    accent = accent or "#1f8a8a"
+    accent2 = accent2 or "#17243a"
+    family = _pick_report_font()
+    body_html = _pdf_report_html(store, accent, accent2, family)
+
+    writer = QPdfWriter(path)
+    writer.setPageSize(QPageSize(QPageSize.PageSizeId.A4))
+    writer.setPageOrientation(QPageLayout.Orientation.Portrait)
+    writer.setPageMargins(QMarginsF(12, 12, 12, 12), QPageLayout.Unit.Millimeter)
+    writer.setResolution(150)
+    writer.setTitle("گزارش پلنر حرفه‌ای")
+
+    w = float(writer.width())
+    h = float(writer.height())
+    footer_h = 42.0
+    page_h = max(1.0, h - footer_h)
+
+    doc = QTextDocument()
+    doc.setDocumentMargin(0)
+    doc.setDefaultFont(QFont(family, 10))
+    doc.setHtml(body_html)
+    doc.setTextWidth(w)
+    doc.setPageSize(QSizeF(w, page_h))
+    pages = max(1, doc.pageCount())
+
+    today = _dt.date.today()
+    brand_text = f"تولیدشده توسط پلنر حرفه‌ای — {jalali.format_jalali(today)}"
+    footer_font = QFont(family, 8)
+    painter = QPainter(writer)
+    if not painter.isActive():
+        raise RuntimeError("امکان ایجاد فایل PDF وجود ندارد")
+    for page in range(pages):
+        if page > 0:
+            writer.newPage()
+        painter.save()
+        painter.setClipRect(QRectF(0, 0, w, page_h))
+        painter.translate(0, -page * page_h)
+        doc.drawContents(painter, QRectF(0, page * page_h, w, page_h))
+        painter.restore()
+
+        # خط جداکننده و پابرگ (برند + شماره صفحه)
+        painter.setPen(QColor("#d5dee7"))
+        painter.drawLine(QRectF(0, h - footer_h + 6, w, 0).topLeft(),
+                         QRectF(0, h - footer_h + 6, w, 0).topRight())
+        painter.setFont(footer_font)
+        painter.setPen(QColor("#7c8a9c"))
+        footer_rect = QRectF(0, h - footer_h + 10, w, footer_h - 14)
+        painter.drawText(
+            footer_rect,
+            int(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter),
+            brand_text)
+        page_text = (f"صفحه {_fa(page + 1)} از {_fa(pages)}")
+        painter.drawText(
+            footer_rect,
+            int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
+            page_text)
+    painter.end()
     return path
 
 

@@ -14,19 +14,24 @@ from ..core import models, jalali
 from . import theme
 from .widgets import SectionHeader, dialog_buttons, make_card
 
-PHASE_COLORS = ["#7c5cff", "#00d4aa", "#4f8cff", "#f59e0b", "#ef4444",
-                "#e879f9", "#34d399", "#fbbf24", "#60a5fa", "#f472b6"]
-
 STATUS_ICONS = {
     models.STATUS_DONE: "✅",
     models.STATUS_IN_PROGRESS: "🔄",
     models.STATUS_NOT_DONE: "⬜",
 }
-STATUS_COLORS = {
-    models.STATUS_DONE: theme.GREEN,
-    models.STATUS_IN_PROGRESS: theme.ORANGE,
-    models.STATUS_NOT_DONE: theme.TEXT_DIM,
-}
+
+
+def phase_colors() -> list[str]:
+    """رنگ‌های چرخشی فازها و رودمپ‌های جدید بر اساس تم فعال."""
+    return list(getattr(theme, "PHASE_COLORS", [theme.ACCENT, theme.ACCENT_2]))
+
+
+def status_color(status: str) -> str:
+    return {
+        models.STATUS_DONE: theme.GREEN,
+        models.STATUS_IN_PROGRESS: theme.ORANGE,
+        models.STATUS_NOT_DONE: theme.TEXT_DIM,
+    }.get(status, theme.TEXT_DIM)
 
 
 def _fa(text) -> str:
@@ -356,7 +361,7 @@ class RoadmapPage(QWidget):
                 status = models.normalize_status(t.status)
                 icon = STATUS_ICONS.get(status, "⬜")
                 item.setText(2, f"{icon} {models.STATUS_LABELS.get(status, status)}")
-                item.setForeground(2, QColor(STATUS_COLORS.get(status, theme.TEXT_DIM)))
+                item.setForeground(2, QColor(status_color(status)))
                 if status == models.STATUS_DONE:
                     item.setForeground(0, QColor(theme.TEXT_DIM))
             root.setExpanded(True)
@@ -622,8 +627,9 @@ class RoadmapPage(QWidget):
         if any(r.name == name for r in self.store.roadmaps):
             self.window.toast.show_message("رودمپی با این نام از قبل وجود دارد", success=False)
             return
+        colors = phase_colors()
         rm = models.Roadmap(name=name, icon="🚀",
-                            color=PHASE_COLORS[len(self.store.roadmaps) % len(PHASE_COLORS)])
+                            color=colors[len(self.store.roadmaps) % len(colors)])
         self.store.add_roadmap(rm)
         self.store.set_active_roadmap(rm.id)
         self.store.save()

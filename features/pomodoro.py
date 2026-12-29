@@ -56,7 +56,8 @@ class PomodoroWidget(QFrame):
 
         self.time_label = QLabel()
         self.time_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.time_label.setStyleSheet("font-size: 34px; font-weight: 800; color: white;")
+        self.time_label.setStyleSheet(
+            f"font-size: 34px; font-weight: 800; color: {theme.TEXT};")
         lay.addWidget(self.time_label)
 
         self.ring_bar = QLabel("")
@@ -129,6 +130,15 @@ class PomodoroWidget(QFrame):
     def refresh_today(self):
         """به‌روزرسانی آمار امروز (بعد از ثبت مطالعه یا تغییر هدف روزانه)."""
         self._update_labels()
+
+    def refresh_theme(self):
+        """اعمال رنگ‌های تم فعال روی استایل‌های درون‌خطی پومودورو."""
+        self.time_label.setStyleSheet(
+            f"font-size: 34px; font-weight: 800; color: {theme.TEXT};")
+        self.ring_bar.setStyleSheet(
+            f"color: {theme.TEXT_DIM}; font-size: 11px;")
+        color = theme.GREEN if self.mode == BREAK else theme.ACCENT_2
+        self.mode_label.setStyleSheet(f"color: {color}; font-weight: 700;")
 
     def apply_settings(self):
         """اعمال تنظیمات جدید پومودورو (از صفحه تنظیمات)."""

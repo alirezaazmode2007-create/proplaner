@@ -5,6 +5,7 @@ import datetime as _dt
 import html
 
 from PyQt6.QtCore import Qt, QSize
+from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (
     QComboBox, QDialog, QFormLayout, QFrame,
     QHBoxLayout, QLabel, QLineEdit, QListWidgetItem, QMessageBox, QPushButton,
@@ -308,7 +309,7 @@ class StudyPage(QWidget):
                 day_item = QListWidgetItem(
                     f"📅 {jalali.format_jalali(s.date, with_weekday=True)}"
                     f"  —  {_fmt_minutes(self.store.study_minutes_on(s.date))}")
-                day_item.setForeground(Qt.GlobalColor.white)
+                day_item.setForeground(QColor(theme.ACCENT_2))
                 font = day_item.font()
                 font.setBold(True)
                 day_item.setFont(font)

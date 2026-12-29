@@ -4,10 +4,10 @@ from __future__ import annotations
 import os
 import shutil
 
-from PyQt6.QtCore import Qt, QUrl
+from PyQt6.QtCore import QSize, Qt, QUrl
 from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtWidgets import (
-    QFileDialog, QFormLayout, QHBoxLayout, QLabel, QMessageBox,
+    QFileDialog, QFormLayout, QHBoxLayout, QLabel, QMessageBox, QSizePolicy,
     QPushButton, QSpinBox, QVBoxLayout, QWidget, QListWidget,
 )
 
@@ -32,7 +32,41 @@ class SettingsPage(QWidget):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(28, 20, 28, 20)
         outer.setSpacing(14)
-        outer.addWidget(SectionHeader("⚙️ تنظیمات", "پیکربندی، داده‌ها و پشتیبان‌گیری"))
+        outer.addWidget(SectionHeader("⚙️ تنظیمات", "پیکربندی، رنگ تم، داده‌ها و پشتیبان‌گیری"))
+
+        # ---------------- تم رنگی برنامه
+        theme_card, theme_lay = make_card()
+        theme_head = QHBoxLayout()
+        theme_head.setSpacing(8)
+        theme_title = QLabel("🎨 تم و رنگ‌بندی")
+        theme_title.setStyleSheet("font-weight: 700;")
+        theme_head.addWidget(theme_title)
+        theme_head.addStretch(1)
+        self.theme_hint = QLabel("")
+        self.theme_hint.setObjectName("dim")
+        theme_head.addWidget(self.theme_hint)
+        theme_lay.addLayout(theme_head)
+        theme_row = QHBoxLayout()
+        theme_row.setSpacing(8)
+        self._theme_buttons: dict[str, QPushButton] = {}
+        for name in theme.theme_names():
+            meta = theme.theme_meta(name)
+            btn = QPushButton(meta["label"])
+            btn.setObjectName("themeOption")
+            btn.setCheckable(True)
+            btn.setAutoExclusive(True)
+            btn.setCursor(Qt.CursorShape.PointingHandCursor)
+            btn.setIcon(theme.preview_icon(name, 30))
+            btn.setIconSize(QSize(28, 28))
+            btn.setMinimumHeight(42)
+            btn.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+            btn.setToolTip(meta["desc"])
+            btn.setAccessibleName(f"تم {meta['label']}")
+            btn.clicked.connect(lambda _checked=False, n=name: self.choose_theme(n))
+            theme_row.addWidget(btn, 1)
+            self._theme_buttons[name] = btn
+        theme_lay.addLayout(theme_row)
+        outer.addWidget(theme_card)
 
         columns = QHBoxLayout()
         columns.setSpacing(14)
@@ -89,12 +123,13 @@ class SettingsPage(QWidget):
         data_lay.addWidget(btn_export_all)
 
         report_row = QHBoxLayout()
-        btn_html = QPushButton("📄 گزارش HTML")
-        btn_html.setObjectName("primary")
-        btn_html.clicked.connect(self.export_html)
+        self.btn_pdf_report = QPushButton("📄 گزارش PDF")
+        self.btn_pdf_report.setObjectName("primary")
+        self.btn_pdf_report.setToolTip("ساخت گزارش کامل برنامه به‌صورت PDF")
+        self.btn_pdf_report.clicked.connect(self.export_pdf_report)
         btn_csv = QPushButton("📊 خروجی CSV")
         btn_csv.clicked.connect(self.export_csv)
-        report_row.addWidget(btn_html)
+        report_row.addWidget(self.btn_pdf_report)
         report_row.addWidget(btn_csv)
         data_lay.addLayout(report_row)
 
@@ -113,7 +148,7 @@ class SettingsPage(QWidget):
         about = QLabel(
             f"<b>پلنر حرفه‌ای</b> — برنامه‌ریز رودمپ، تحصیل و اهداف<br>"
             f"<span style='color:{theme.TEXT_DIM}'>"
-            f"PyQt6 • استور مرکزی JSON • تقویم شمسی • پومودورو • گزارش HTML/CSV<br>"
+            f"PyQt6 • استور مرکزی JSON • تقویم شمسی • پومودورو • گزارش PDF/CSV<br>"
             f"مسیر داده: {self.store.path}</span>")
         about.setTextFormat(Qt.TextFormat.RichText)
         about.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -140,6 +175,12 @@ class SettingsPage(QWidget):
             spin.blockSignals(True)
             spin.setValue(max(spin.minimum(), min(spin.maximum(), _int_setting(key, default))))
             spin.blockSignals(False)
+        active = theme.current_theme()
+        for name, btn in self._theme_buttons.items():
+            btn.blockSignals(True)
+            btn.setChecked(name == active)
+            btn.blockSignals(False)
+        self.theme_hint.setText(f"تم فعلی: {theme.theme_label(active)}")
         self.refresh_backups()
 
     def refresh_backups(self):
@@ -224,20 +265,29 @@ class SettingsPage(QWidget):
         except Exception as e:
             QMessageBox.critical(self, "خطا", f"ذخیره خروجی ناموفق بود:\n{e}")
 
-    def export_html(self):
+    def choose_theme(self, name: str):
+        """تغییر فوری تم رنگی برنامه (ذخیره + بازسازی صفحات با پالت جدید)."""
+        if name == theme.current_theme():
+            return
+        applied = self.window.set_theme(name, from_settings=True)
+        self.window.toast.show_message(
+            f"تم «{theme.theme_label(applied)}» اعمال و ذخیره شد 🎨")
+
+    def export_pdf_report(self):
         from ..features import reports
-        path, _ = QFileDialog.getSaveFileName(self, "گزارش HTML", "planner_report.html",
-                                              "HTML (*.html)")
+        path, _ = QFileDialog.getSaveFileName(self, "گزارش PDF", "planner_report.pdf",
+                                              "PDF (*.pdf)")
         if not path:
             return
-        if not path.lower().endswith(".html"):
-            path += ".html"
+        if not path.lower().endswith(".pdf"):
+            path += ".pdf"
         try:
-            reports.export_html_report(self.store, path)
+            reports.export_pdf_report(
+                self.store, path, accent=theme.ACCENT, accent2=theme.ACCENT_2)
         except Exception as e:
             QMessageBox.critical(self, "خطا", f"ساخت گزارش ناموفق بود:\n{e}")
             return
-        self.window.toast.show_message("گزارش HTML ساخته شد ✅")
+        self.window.toast.show_message("گزارش PDF ساخته شد ✅")
         _open_path(path)
 
     def export_csv(self):

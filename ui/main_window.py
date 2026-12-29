@@ -50,6 +50,13 @@ class MainWindow(QMainWindow):
         self.resize(1480, 900)
         self.setMinimumSize(1120, 700)
 
+        # اعمال تم ذخیره‌شده پیش از ساخت صفحات/ویجت‌ها
+        canonical = theme.set_theme(self.store.settings.get("theme", theme.DEFAULT_THEME))
+        self.store.settings["theme"] = canonical
+        app = QApplication.instance()
+        if app is not None:
+            app.setStyleSheet(theme.stylesheet())
+
         self.toast = Toast(self)
         self._pages: dict[str, QWidget] = {}
         self._nav_buttons: dict[str, QPushButton] = {}
@@ -116,6 +123,14 @@ class MainWindow(QMainWindow):
 
         # ---- Stack صفحات
         self.stack = QStackedWidget()
+        self._create_pages()
+        root.addWidget(self.stack, 1)
+
+        self.setCentralWidget(central)
+        self.navigate("dashboard")
+
+    def _create_pages(self):
+        """ساخت/بازسازی همه صفحات با تم فعال فعلی."""
         self.dashboard_page = DashboardPage(self)
         self.daily_plan_page = DailyPlanPage(self)
         self.monthly_plan_page = MonthlyPlanPage(self)
@@ -125,9 +140,10 @@ class MainWindow(QMainWindow):
         self.university_page = UniversityPage(self)
         self.goals_page = GoalsPage(self)
         self.settings_page = SettingsPage(self)
-        for page in (self.dashboard_page, self.daily_plan_page, self.monthly_plan_page,
-                     self.deadlines_page, self.study_page, self.roadmap_page,
-                     self.university_page, self.goals_page, self.settings_page):
+        pages = (self.dashboard_page, self.daily_plan_page, self.monthly_plan_page,
+                 self.deadlines_page, self.study_page, self.roadmap_page,
+                 self.university_page, self.goals_page, self.settings_page)
+        for page in pages:
             self.stack.addWidget(page)
 
         self._pages = {
@@ -141,10 +157,42 @@ class MainWindow(QMainWindow):
             "goals": self.goals_page,
             "settings": self.settings_page,
         }
-        root.addWidget(self.stack, 1)
 
-        self.setCentralWidget(central)
-        self.navigate("dashboard")
+    def _rebuild_pages(self):
+        """تعویض تم: صفحات با رنگ‌های جدید بازسازی می‌شوند تا استایل‌های درون‌خطی هم به‌روز شوند."""
+        current_key = "dashboard"
+        current = self.stack.currentWidget()
+        for key, page in self._pages.items():
+            if page is current:
+                current_key = key
+                break
+        for page in self._pages.values():
+            if hasattr(page, "flush_pending"):
+                page.flush_pending()
+            self.stack.removeWidget(page)
+            page.setParent(None)
+            page.deleteLater()
+        self._pages = {}
+        self._create_pages()
+        self.reload_all()
+        self.navigate(current_key)
+
+    def set_theme(self, name: str, *, from_settings: bool = False) -> str:
+        """تغییر تم رنگی برنامه، ذخیره در استور و به‌روزرسانی کل رابط."""
+        canonical = theme.set_theme(name)
+        app = QApplication.instance()
+        if app is not None:
+            app.setStyleSheet(theme.stylesheet())
+        self.store.settings["theme"] = canonical
+        self.store.save()
+        self.pomodoro.refresh_theme()
+        self._refresh_tray_icon()
+        if from_settings:
+            # از داخل کلیک صفحه تنظیمات: بازسازی پس از پایان سیگنال تا صفحه فعلی امن حذف شود
+            QTimer.singleShot(0, self._rebuild_pages)
+        else:
+            self._rebuild_pages()
+        return canonical
 
     def navigate(self, key: str):
         for k, btn in self._nav_buttons.items():
@@ -158,6 +206,17 @@ class MainWindow(QMainWindow):
 
     def reload_all(self):
         """بعد از ایمپورت/بازیابی/ریست: همه صفحات از نو."""
+        canonical = theme.resolve_theme(self.store.settings.get("theme", theme.DEFAULT_THEME))
+        if canonical != theme.current_theme():
+            # بازیابی بکاپ/ریست ممکن است تم ذخیره‌شده را عوض کرده باشد
+            theme.set_theme(canonical)
+            app = QApplication.instance()
+            if app is not None:
+                app.setStyleSheet(theme.stylesheet())
+            self.pomodoro.refresh_theme()
+            self._refresh_tray_icon()
+            QTimer.singleShot(0, self._rebuild_pages)
+            return
         for page in self._pages.values():
             if hasattr(page, "refresh"):
                 page.refresh()
@@ -178,6 +237,12 @@ class MainWindow(QMainWindow):
 
     def _setup_tray(self):
         self.tray = QSystemTrayIcon(self)
+        self._refresh_tray_icon()
+        self.tray.setToolTip("پلنر حرفه‌ای")
+        self.tray.activated.connect(self._on_tray_activated)
+        self.tray.show()
+
+    def _make_tray_icon(self) -> QIcon:
         pixmap = QPixmap(64, 64)
         pixmap.fill(Qt.GlobalColor.transparent)
         painter = QPainter(pixmap)
@@ -197,10 +262,11 @@ class MainWindow(QMainWindow):
         painter.drawPolygon(QPolygonF([
             QPointF(32, 22), QPointF(36, 32), QPointF(32, 42), QPointF(28, 32)]))
         painter.end()
-        self.tray.setIcon(QIcon(pixmap))
-        self.tray.setToolTip("پلنر حرفه‌ای")
-        self.tray.activated.connect(self._on_tray_activated)
-        self.tray.show()
+        return QIcon(pixmap)
+
+    def _refresh_tray_icon(self):
+        if hasattr(self, "tray"):
+            self.tray.setIcon(self._make_tray_icon())
 
     def _on_tray_activated(self, reason):
         if reason == QSystemTrayIcon.ActivationReason.Trigger:

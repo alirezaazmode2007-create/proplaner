@@ -980,6 +980,113 @@ def test_achievements_tab_and_badge(app, window, store, today):
     print("  achievements/badge OK")
 
 
+def test_themes_and_pdf_export(app, window, store, tmp):
+    """تم‌ها: تعویض زنده، بازسازی صفحات، ماندگاری؛ خروجی PDF از تنظیمات."""
+    import re
+    from pro_planner.ui import settings_page as settings_mod
+
+    names = theme.theme_names()
+    assert len(names) >= 4, names
+    window.navigate("settings")
+    flush(app)
+    sp = window.settings_page
+    assert set(sp._theme_buttons) == set(names)
+    assert sp.btn_pdf_report.text() == "📄 گزارش PDF"
+
+    # تعویض تم از داخل تنظیمات (پیش‌فرض + چند تم دیگر)
+    start_theme = theme.current_theme()
+    targets = [n for n in names if n != start_theme][:4]
+    assert len(targets) >= 3
+    for name in targets:
+        old_sp = window.settings_page
+        old_monthly = window.monthly_plan_page
+        btn = old_sp._theme_buttons[name]
+        assert not btn.isChecked(), name
+        btn.click()
+        flush(app)
+        assert theme.current_theme() == name
+        assert store.settings["theme"] == name
+        assert theme.ACCENT in app.styleSheet()
+        # صفحه فعلی حفظ شده و صفحات با تم جدید بازسازی شده‌اند
+        assert window.stack.currentWidget() is window.settings_page
+        assert window.stack.currentWidget() is not old_sp
+        assert window.settings_page is not old_sp
+        assert window.settings_page._theme_buttons[name].isChecked()
+        assert window.settings_page.theme_hint.text() == \
+            f"تم فعلی: {theme.theme_label(name)}"
+        assert window.monthly_plan_page is not old_monthly
+        pal = theme.monthly_palette()
+        assert pal["TEAL"] in window.monthly_plan_page.sheet.styleSheet()
+        assert theme.TEXT in window.pomodoro.time_label.styleSheet()
+        assert theme.ACCENT_2 in window.pomodoro.mode_label.styleSheet()
+
+    # ماندگاری تم در استور و اعمال خودکار در پنجره جدید
+    chosen = store.settings["theme"]
+    assert Store(tmp).settings["theme"] == chosen
+    window2 = MainWindow(Store(tmp), tmp)
+    try:
+        assert theme.current_theme() == chosen
+        assert window2.settings_page._theme_buttons[chosen].isChecked()
+        assert theme.ACCENT in app.styleSheet()
+    finally:
+        window2.close()
+        window2.deleteLater()
+        flush(app)
+
+    # بازگشت به تم پیش‌فرض (بازسازی همگام)
+    window.set_theme(theme.DEFAULT_THEME)
+    flush(app)
+    assert theme.current_theme() == theme.DEFAULT_THEME
+    assert window.settings_page._theme_buttons[theme.DEFAULT_THEME].isChecked()
+
+    # خروجی PDF از دکمه تنظیمات (افزوده‌شدن پسوند و بازشدن فایل)
+    window.navigate("settings")
+    flush(app)
+    sp = window.settings_page
+    pdf_base = os.path.join(tmp, "settings_report")
+    opened = []
+
+    class FakeFileDialog:
+        @staticmethod
+        def getSaveFileName(*_args, **_kwargs):
+            return (pdf_base, "PDF (*.pdf)")
+
+    class FakeMessageBox:
+        @staticmethod
+        def critical(*_args, **_kwargs):
+            raise AssertionError("PDF export failed unexpectedly")
+
+    orig_fd = settings_mod.QFileDialog
+    orig_open = settings_mod._open_path
+    orig_mb = settings_mod.QMessageBox
+    try:
+        settings_mod.QFileDialog = FakeFileDialog
+        settings_mod._open_path = lambda p: opened.append(p)
+        settings_mod.QMessageBox = FakeMessageBox
+        sp.btn_pdf_report.click()
+        flush(app)
+    finally:
+        settings_mod.QFileDialog = orig_fd
+        settings_mod._open_path = orig_open
+        settings_mod.QMessageBox = orig_mb
+    pdf_path = pdf_base + ".pdf"
+    assert os.path.exists(pdf_path)
+    assert opened == [pdf_path]
+    data = open(pdf_path, "rb").read()
+    assert data.startswith(b"%PDF-")
+    assert len(data) > 5000, len(data)
+    assert len(re.findall(rb"/Type\s*/Page\b", data)) >= 1
+
+    # خروجی PDF برای استور خالی هم باید فایل معتبر بسازد
+    empty_dir = os.path.join(tmp, "empty_store")
+    os.makedirs(empty_dir, exist_ok=True)
+    empty_pdf = os.path.join(tmp, "empty_report.pdf")
+    reports.export_pdf_report(Store(empty_dir), empty_pdf)
+    empty_data = open(empty_pdf, "rb").read()
+    assert empty_data.startswith(b"%PDF-") and len(empty_data) > 2000
+    print("  themes/PDF export OK:", os.path.getsize(pdf_path), "bytes")
+
+
 def run():
     app = QApplication(sys.argv)
     theme.setup_application(app)
@@ -1104,6 +1211,9 @@ def run():
         uni_csv = os.path.join(tmp, "uni.csv")
         reports.export_university_csv(store, uni_csv)
         print("  reports OK:", os.path.getsize(html_path), "bytes html")
+
+        # تم‌های رنگ و خروجی PDF
+        test_themes_and_pdf_export(app, window, store, tmp)
 
         # سوییچ رودمپ
         window.navigate("roadmap")

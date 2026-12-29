@@ -79,8 +79,9 @@ class ProgressRing(QWidget):
 class KpiCard(QFrame):
     """کارت شاخص داشبورد با آیکون و مقدار بزرگ."""
 
-    def __init__(self, title: str, icon: str = "", color: str = theme.ACCENT_2, parent=None):
+    def __init__(self, title: str, icon: str = "", color: str | None = None, parent=None):
         super().__init__(parent)
+        color = color or theme.ACCENT_2
         self.setObjectName("card")
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         lay = QVBoxLayout(self)
@@ -109,11 +110,13 @@ class KpiCard(QFrame):
 class StatusChip(QLabel):
     """چیپ رنگی وضعیت تسک."""
 
-    STYLES = {
-        "Done": (theme.GREEN, "rgba(46,204,113,0.14)"),
-        "In Progress": (theme.ORANGE, "rgba(245,158,11,0.14)"),
-        "Not Done": (theme.TEXT_DIM, "rgba(139,145,168,0.12)"),
-    }
+    @staticmethod
+    def _palette(status: str) -> tuple[str, str]:
+        return {
+            "Done": (theme.GREEN, theme.rgba(theme.GREEN, 0.14)),
+            "In Progress": (theme.ORANGE, theme.rgba(theme.ORANGE, 0.14)),
+            "Not Done": (theme.TEXT_DIM, theme.rgba(theme.TEXT_DIM, 0.12)),
+        }.get(status, (theme.TEXT_DIM, theme.rgba(theme.TEXT_DIM, 0.12)))
 
     def __init__(self, status: str = "Not Done", parent=None):
         super().__init__(parent)
@@ -121,7 +124,7 @@ class StatusChip(QLabel):
         self.set_status(status)
 
     def set_status(self, status: str):
-        fg, bg = self.STYLES.get(status, self.STYLES["Not Done"])
+        fg, bg = self._palette(status)
         self.setText(status)
         self.setStyleSheet(
             f"color: {fg}; background: {bg}; border-radius: 9px; padding: 3px 12px;"
@@ -188,12 +191,21 @@ class Toast(QLabel):
 class DeadlineBadge(QLabel):
     """برچسب ددلاین با رنگ وضعیت."""
 
-    COLORS = {
-        "overdue": theme.RED,
-        "today": theme.ORANGE,
-        "soon": "#fbbf24",
-        "normal": theme.TEXT_DIM,
-    }
+    @staticmethod
+    def _colors(kind: str) -> tuple[str, str]:
+        color = {
+            "overdue": theme.RED,
+            "today": theme.ORANGE,
+            "soon": theme.YELLOW,
+            "normal": theme.TEXT_DIM,
+        }.get(kind, theme.TEXT_DIM)
+        bg = {
+            "overdue": theme.rgba(theme.RED, 0.14),
+            "today": theme.rgba(theme.ORANGE, 0.14),
+            "soon": theme.rgba(theme.YELLOW, 0.12),
+            "normal": "transparent",
+        }.get(kind, "transparent")
+        return color, bg
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -211,9 +223,7 @@ class DeadlineBadge(QLabel):
         return super().sizeHint()
 
     def set_deadline(self, label: str, kind: str):
-        color = self.COLORS.get(kind, theme.TEXT_DIM)
-        bg = {"overdue": "rgba(239,68,68,0.14)", "today": "rgba(245,158,11,0.14)",
-              "soon": "rgba(251,191,36,0.12)", "normal": "transparent"}.get(kind, "transparent")
+        color, bg = self._colors(kind)
         self.setText(label)
         self.setStyleSheet(
             f"color: {color}; background: {bg}; border-radius: 8px; padding: 3px 8px;"
