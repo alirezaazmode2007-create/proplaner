@@ -1,4 +1,4 @@
-"""صفحه پلنر ماهانه — برگه سبز برنامه‌ریزی ماهانه با جدول ۳۱ روزه، اولویت‌ها، عادت‌ها و یادداشت."""
+"""صفحه پلنر ماهانه — طراحی مدرن با بنر سرمه‌ای/فیروزه‌ای، جدول روزها، اولویت‌ها، یادداشت و عادت‌ساز."""
 from __future__ import annotations
 
 import datetime as _dt
@@ -8,106 +8,241 @@ from PyQt6.QtCore import (
     QEvent, QMarginsF, QPoint, QPointF, QRectF, QStandardPaths, Qt, QTimer, pyqtSignal,
 )
 from PyQt6.QtGui import (
-    QColor, QFont, QPageLayout, QPageSize, QPainter, QPainterPath, QPalette,
-    QPdfWriter, QPen,
+    QColor, QFont, QFontMetrics, QPageLayout, QPageSize, QPainter, QPainterPath,
+    QPalette, QPdfWriter, QPen,
 )
 from PyQt6.QtWidgets import (
     QApplication, QCheckBox, QFileDialog, QFrame, QGridLayout, QHBoxLayout, QLabel,
-    QLineEdit, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout,
-    QWidget,
+    QLineEdit, QMessageBox, QPushButton, QScrollArea, QSizePolicy, QVBoxLayout, QWidget,
 )
 
 from ..core import jalali, models
 from . import theme
-from .widgets import SectionHeader
 
-# هندسه مشترک جدول و پنل اولویت‌ها: هدر جدول = ارتفاع نوار عنوان پنل
-GRID_HEADER_H = 26
-MIN_ROW_H = 26
+# هندسه مشترک جدول و پنل اولویت‌ها
+GRID_HEADER_H = 54          # نوار عنوان رنگی (۳۰) + نوار شماره روزها (۲۴)
+DAY_STRIP_H = 24
+TITLE_BAR_H = GRID_HEADER_H - DAY_STRIP_H
+MIN_ROW_H = 30
+BOTTOM_HEADER_H = 26
+BOTTOM_CARD_H = 134
+PRIORITY_PANEL_W = 224
+CARD_GAP = 12
+CARD_RADIUS = 12
+BANNER_H = 58
+BANNER_SIDE_W = 246
 
-# پالت برگه سبز (شبیه نمونه کاغذی/چاپی): کاغذ کرم + مرکب سبز تیره + ردیف‌های سبز روشن
-PAPER = "#fbf8ee"
-ROW_TINT = "#e8f1e5"
-ROW_OFF = "#f4f0e4"
-HEADER_TINT = "#eef5eb"
-MARK_TINT = "#c7dfcc"
-INK = "#2e5e40"
-INK_DARK = "#234b33"
-INK_SOFT = "#5c8a6b"
-LINE = "#6f9d7d"
-DOTTED = "#9dbfa6"
-LEAF = "#4f8a5b"
+# پالت طراحی بازطراحی‌شده (بر پایه PDF مرجع)
+PAGE_BG = "#f6f8fb"
+NAVY = "#17243a"
+TEAL = "#1f8a8a"
+TEAL_DARK = "#187373"
+STRIP_BG = "#e8f4f1"
+ROW_ALT = "#f7fafc"
+DISABLED_BG = "#f1f5f8"
+GRID_LINE = "#e2ebf0"
+INK = "#24324a"
+INK_SOFT = "#5f7186"
+MUTED = "#8493a6"
+PLACEHOLDER = "#9ba9b8"
+CORAL = "#e58a72"
+CHECK_TINT = "#d6ecec"
+LINE = "#e3ecf1"
+SOFT_SEP = "#edf3f7"
 
 # سبک‌دهی برگه و فرزندانش (قواعد خاص‌تر تم تیره سراسری را بازنویسی می‌کنند)
 _SHEET_QSS = f"""
 QFrame#monthlySheet {{
-    background-color: {PAPER};
-    border: 2px solid {INK};
+    background-color: {PAGE_BG};
+    border: none;
     border-radius: 16px;
 }}
 QFrame#monthlySheet QWidget {{ background-color: transparent; }}
+QFrame#monthlySheet QFrame {{ background: transparent; border: none; }}
 QFrame#monthlySheet QLabel {{ background: transparent; color: {INK}; }}
-QFrame#monthlySheet QLabel#sheetTitle {{
-    font-size: 18px; font-weight: 900; color: {INK};
+
+/* ---------- بنر بالا ---------- */
+QFrame#monthlySheet QFrame#monthlyBanner {{
+    background-color: {NAVY};
+    border-radius: 14px;
 }}
-QFrame#monthlySheet QLabel#sheetMonth {{
-    font-size: 11px; font-weight: 700; color: {INK_SOFT};
-}}
-QFrame#monthlySheet QLabel#panelTitle {{
-    font-size: 13px; font-weight: 800; color: {INK};
-}}
-QFrame#monthlySheet QFrame#paperPanel {{
+QFrame#monthlySheet QLabel#bannerTitle {{
+    color: #ffffff; font-size: 18px; font-weight: 900;
     background: transparent;
-    border: 1.5px solid {LINE};
-    border-radius: 10px;
 }}
-QFrame#monthlySheet QFrame#priorityHeader {{
+QFrame#monthlySheet QLabel#bannerSubtitle {{
+    color: #b9c6d6; font-size: 10px; font-weight: 500;
     background: transparent;
-    border: 1.5px solid {LINE};
-    border-bottom: 0px;
-    border-top-left-radius: 10px; border-top-right-radius: 10px;
-    border-bottom-left-radius: 0px; border-bottom-right-radius: 0px;
 }}
-QFrame#monthlySheet QFrame#priorityRowsPanel {{
+QFrame#monthlySheet QLabel#coralDot {{
+    background-color: {CORAL};
+    border-radius: 5px;
+}}
+QFrame#monthlySheet QLabel#bannerMonth {{
+    color: #ffffff; font-size: 12px; font-weight: 800;
     background: transparent;
-    border: 1.5px solid {LINE};
-    border-top: 0px;
-    border-top-left-radius: 0px; border-top-right-radius: 0px;
-    border-bottom-left-radius: 10px; border-bottom-right-radius: 10px;
+}}
+QFrame#monthlySheet QPushButton#bannerIconBtn {{
+    background-color: rgba(255,255,255,0.07);
+    color: #eaf0f6;
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 7px;
+    padding: 0px;
+    font-size: 10px;
+    font-weight: 800;
+}}
+QFrame#monthlySheet QPushButton#bannerIconBtn:hover {{
+    background-color: rgba(255,255,255,0.16);
+    border-color: rgba(255,255,255,0.35);
+}}
+QFrame#monthlySheet QPushButton#bannerIconBtn:pressed {{
+    background-color: rgba(255,255,255,0.24);
+}}
+QFrame#monthlySheet QPushButton#bannerBtn {{
+    background-color: rgba(255,255,255,0.07);
+    color: #eaf0f6;
+    border: 1px solid rgba(255,255,255,0.18);
+    border-radius: 7px;
+    padding: 0 4px;
+    font-size: 10px;
+    font-weight: 700;
+}}
+QFrame#monthlySheet QPushButton#bannerBtn:hover {{
+    background-color: rgba(255,255,255,0.16);
+    border-color: rgba(255,255,255,0.35);
+}}
+QFrame#monthlySheet QPushButton#bannerBtn:pressed {{
+    background-color: rgba(255,255,255,0.24);
+}}
+
+/* ---------- سربرگ‌های رنگی کارت‌ها ---------- */
+QFrame#monthlySheet QFrame#navyTitleBar {{
+    background-color: {NAVY};
+    border-top-left-radius: {CARD_RADIUS}px;
+    border-top-right-radius: {CARD_RADIUS}px;
+}}
+QFrame#monthlySheet QFrame#tealTitleBar {{
+    background-color: {TEAL};
+    border-top-left-radius: {CARD_RADIUS}px;
+    border-top-right-radius: {CARD_RADIUS}px;
+}}
+QFrame#monthlySheet QFrame#prioritySpacer {{
+    background-color: #ffffff;
+    border-bottom: 1px solid {SOFT_SEP};
+}}
+QFrame#monthlySheet QFrame#priorityPanel {{
+    background-color: #ffffff;
+    border-bottom-left-radius: {CARD_RADIUS}px;
+    border-bottom-right-radius: {CARD_RADIUS}px;
+}}
+QFrame#monthlySheet QFrame#cardBody {{
+    background-color: #ffffff;
+    border-bottom-left-radius: {CARD_RADIUS}px;
+    border-bottom-right-radius: {CARD_RADIUS}px;
+}}
+QFrame#monthlySheet QLabel#panelTitleLight {{
+    color: #ffffff; font-size: 11px; font-weight: 800;
+    background: transparent;
+}}
+QFrame#monthlySheet QLabel#panelTitleLightSmall {{
+    color: #ffffff; font-size: 10px; font-weight: 800;
+    background: transparent;
+}}
+QFrame#monthlySheet QPushButton#addPriorityBtn {{
+    background-color: rgba(255,255,255,0.08);
+    color: #ffffff;
+    border: 1px solid rgba(255,255,255,0.28);
+    border-radius: 6px;
+    padding: 0px;
+    font-size: 14px;
+    font-weight: 900;
+}}
+QFrame#monthlySheet QPushButton#addPriorityBtn:hover {{
+    background-color: rgba(255,255,255,0.20);
+}}
+QFrame#monthlySheet QPushButton#addPriorityBtn:pressed {{
+    background-color: rgba(255,255,255,0.28);
+}}
+QFrame#monthlySheet QPushButton#addPriorityBtn:disabled {{
+    color: rgba(255,255,255,0.35);
+    border-color: rgba(255,255,255,0.12);
+}}
+
+/* ---------- ردیف‌های اولویت ---------- */
+QFrame#monthlySheet QFrame#priorityRow {{
+    background: transparent;
+    border: none;
+    border-bottom: 1px solid {SOFT_SEP};
 }}
 QFrame#monthlySheet QLabel#priorityNum {{
-    color: {INK}; font-size: 9px; font-weight: 800;
-    border: 1px solid {INK}; border-radius: 8px;
+    color: {TEAL};
+    border: 1.5px solid {TEAL};
+    border-radius: 9px;
+    font-size: 9px;
+    font-weight: 800;
     padding: 0px;
+    background: transparent;
 }}
 QFrame#monthlySheet QLineEdit {{
     background: transparent;
     border: none;
-    border-bottom: 1px dotted {DOTTED};
     border-radius: 0px;
     padding: 0px 2px;
-    color: {INK_DARK};
-    font-size: 12px;
+    color: {INK};
+    font-size: 11px;
     font-weight: 600;
-    selection-background-color: {INK};
-    selection-color: {PAPER};
+    selection-background-color: {TEAL};
+    selection-color: #ffffff;
 }}
 QFrame#monthlySheet QLineEdit:focus {{
-    border-bottom: 1px solid {INK};
-    background-color: rgba(46, 94, 64, 0.07);
+    background-color: rgba(31, 138, 138, 0.05);
 }}
+QFrame#monthlySheet QLineEdit#noteLine {{
+    border: none;
+    border-bottom: 1px solid {LINE};
+    border-radius: 0px;
+    padding: 0px 2px;
+    font-weight: 500;
+}}
+QFrame#monthlySheet QLineEdit#noteLine:focus {{
+    border-bottom: 1px solid {TEAL};
+    background-color: rgba(31, 138, 138, 0.04);
+}}
+QFrame#monthlySheet QLabel#monthPrefix {{
+    color: {MUTED}; font-size: 10px;
+}}
+QFrame#monthlySheet QLabel#monthValue {{
+    color: {INK_SOFT}; font-size: 10px; font-weight: 700;
+}}
+QFrame#monthlySheet QPushButton#removePriorityBtn {{
+    background: transparent;
+    color: {MUTED};
+    border: none;
+    border-radius: 5px;
+    padding: 0px;
+    font-size: 10px;
+    font-weight: 800;
+}}
+QFrame#monthlySheet QPushButton#removePriorityBtn:hover {{
+    background-color: rgba(190, 60, 50, 0.14);
+    color: #a33a2e;
+}}
+
+/* ---------- چک‌باکس عادت‌ها ---------- */
 QFrame#monthlySheet QCheckBox {{ background: transparent; spacing: 0px; }}
 QFrame#monthlySheet QCheckBox::indicator {{
     width: 13px; height: 13px; border-radius: 3px;
-    border: 1.5px solid {INK}; background: transparent;
+    border: 1.5px solid {TEAL}; background: #ffffff;
 }}
 QFrame#monthlySheet QCheckBox::indicator:hover {{
-    background-color: rgba(46, 94, 64, 0.10);
+    background-color: rgba(31, 138, 138, 0.10);
 }}
 QFrame#monthlySheet QCheckBox::indicator:checked {{
-    background-color: {INK}; border-color: {INK};
+    background-color: {TEAL}; border-color: {TEAL};
     image: url("{theme.asset_url('check.svg')}");
 }}
+
+/* ---------- اسکرول ناحیه جدول/اولویت‌ها ---------- */
 QFrame#monthlySheet QScrollArea#boardScroll {{
     background: transparent; border: none;
 }}
@@ -115,88 +250,23 @@ QFrame#monthlySheet QScrollArea#boardScroll > QWidget > QWidget {{
     background: transparent;
 }}
 QFrame#monthlySheet QScrollBar:vertical {{
-    background: transparent; width: 8px; margin: 0px;
+    background: transparent; width: 7px; margin: 0px;
 }}
 QFrame#monthlySheet QScrollBar::handle:vertical {{
-    background: {DOTTED}; border-radius: 4px; min-height: 28px;
+    background: #cbd9e2; border-radius: 3px; min-height: 28px;
 }}
 QFrame#monthlySheet QScrollBar::handle:vertical:hover {{
-    background: {INK_SOFT};
+    background: {TEAL};
 }}
 QFrame#monthlySheet QScrollBar::add-line:vertical,
 QFrame#monthlySheet QScrollBar::sub-line:vertical {{ height: 0px; }}
-QFrame#monthlySheet QPushButton#addPriorityBtn {{
-    background: transparent; color: {INK}; border: 1.5px solid {INK_SOFT};
-    border-radius: 8px; padding: 0px; font-size: 15px; font-weight: 900;
-}}
-QFrame#monthlySheet QPushButton#addPriorityBtn:hover {{
-    background-color: rgba(46, 94, 64, 0.12); border-color: {INK};
-}}
-QFrame#monthlySheet QPushButton#addPriorityBtn:pressed {{
-    background-color: rgba(46, 94, 64, 0.22);
-}}
-QFrame#monthlySheet QPushButton#addPriorityBtn:disabled {{
-    color: {DOTTED}; border-color: {DOTTED};
-}}
-QFrame#monthlySheet QPushButton#removePriorityBtn {{
-    background: transparent; color: {INK_SOFT}; border: none; border-radius: 6px;
-    padding: 0px; font-size: 10px; font-weight: 800;
-}}
-QFrame#monthlySheet QPushButton#removePriorityBtn:hover {{
-    background-color: rgba(190, 60, 50, 0.14); color: #a33a2e;
-}}
 """
-
-
-class LeafOrnament(QWidget):
-    """برگ تزئینی سبز کنار عنوان برگه پلنر ماهانه."""
-
-    def __init__(self, mirrored: bool = False, parent=None):
-        super().__init__(parent)
-        self.mirrored = mirrored
-        self.setFixedSize(62, 26)
-        self.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
-
-    def paintEvent(self, _event):
-        painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-        w, h = self.width(), self.height()
-        if self.mirrored:
-            painter.translate(w, 0)
-            painter.scale(-1, 1)
-
-        stem = QPainterPath(QPointF(5, h - 6))
-        stem.cubicTo(20, h - 10, 36, h - 13, 58, 9)
-        stem_pen = QPen(QColor(INK), 1.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
-        painter.setPen(stem_pen)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawPath(stem)
-
-        def leaf(base_x: float, base_y: float, angle: float, length: float,
-                 width: float, color: str):
-            painter.save()
-            painter.translate(base_x, base_y)
-            painter.rotate(angle)
-            path = QPainterPath(QPointF(0, 0))
-            path.quadTo(length * 0.5, -width, length, 0)
-            path.quadTo(length * 0.5, width, 0, 0)
-            painter.setPen(Qt.PenStyle.NoPen)
-            painter.setBrush(QColor(color))
-            painter.drawPath(path)
-            painter.setPen(QPen(QColor(PAPER), 0.8))
-            painter.drawLine(QPointF(length * 0.15, 0), QPointF(length * 0.85, 0))
-            painter.restore()
-
-        leaf(17, h - 10, -56, 15, 4.4, LEAF)
-        leaf(32, h - 13, -24, 17, 4.8, INK_SOFT)
-        leaf(46, h - 15, -70, 13, 3.8, LEAF)
-        painter.end()
 
 
 class MonthGrid(QWidget):
     """جدول ۳۱ ستونی پلنر ماهانه — روز ۱ در راست‌ترین ستون (RTL).
 
-    هر ردیف به اولویت هم‌شماره‌اش در پنل «کارها و اولویت‌ها» مربوط است؛ کلیک روی
+    هر ردیف به اولویت هم‌شماره‌اش در پنل «اولویت‌های ماه» مربوط است؛ کلیک روی
     هر خانه علامت انجام آن اولویت در آن روز را روشن/خاموش می‌کند. با
     ``with_header=False`` فقط بدنه ردیف‌ها رسم می‌شود و نوار روزها در ویجت ثابت
     جداگانه (MonthGridHeader) قرار می‌گیرد تا هنگام اسکرول همیشه دیده شود.
@@ -262,40 +332,50 @@ class MonthGrid(QWidget):
 
     def paintEvent(self, _event):
         painter = QPainter(self)
-        painter.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
         w, h, header_h, cell_w, cell_h = self._metrics()
-        painter.fillRect(QRectF(0, 0, w, h), QColor(PAPER))
+
+        # برش گوشه‌های پایین کارت
+        clip = QPainterPath()
+        r = float(CARD_RADIUS)
+        clip.moveTo(0, 0)
+        clip.lineTo(w, 0)
+        clip.lineTo(w, max(0.0, h - r))
+        clip.quadTo(w, h, w - r, h)
+        clip.lineTo(r, h)
+        clip.quadTo(0, h, 0, max(0.0, h - r))
+        clip.closeSubpath()
+        painter.setClipPath(clip)
+
+        painter.fillRect(QRectF(0, 0, w, h), QColor("#ffffff"))
 
         # ستون روزهای خارج از ماه (مثلاً ۳۱ در ماه ۳۰ روزه)
         for day in range(self.days_in_month + 1, self.cols + 1):
-            painter.fillRect(self._cell_rect(0, day), QColor(ROW_OFF))
+            painter.fillRect(QRectF(w - day * cell_w, 0, cell_w, h),
+                             QColor(DISABLED_BG))
 
-        # نوار هدر روزها
-        if self.with_header:
-            painter.fillRect(QRectF(0, 0, w, header_h), QColor(HEADER_TINT))
-
-        # سایه یک‌درمیان ردیف‌ها
-        for row in range(0, self.rows, 2):
+        # سایه یک‌درمیان ردیف‌ها (ردیف‌های فرد)
+        for row in range(1, self.rows, 2):
             painter.fillRect(QRectF(0, header_h + row * cell_h, w, cell_h),
-                             QColor(ROW_TINT))
+                             QColor(ROW_ALT))
 
         # خانه‌های علامت‌خورده
         if self.plan is not None:
             for row in range(self.rows):
                 for day in range(1, self.days_in_month + 1):
                     if self.plan.is_marked(row, day):
-                        painter.fillRect(self._cell_rect(row, day).adjusted(1, 1, -1, -1),
-                                         QColor(MARK_TINT))
+                        painter.fillRect(self._cell_rect(row, day).adjusted(0.5, 0.5, -0.5, -0.5),
+                                         QColor(CHECK_TINT))
 
         # هایلایت خانه زیر موس
         if self._hover is not None:
             row, day = self._hover
-            painter.fillRect(self._cell_rect(row, day).adjusted(1, 1, -1, -1),
-                             QColor(46, 94, 64, 28))
+            painter.fillRect(self._cell_rect(row, day).adjusted(0.5, 0.5, -0.5, -0.5),
+                             QColor(31, 138, 138, 32))
 
-        # خطوط شبکه (از راست به چپ: ستون روز ۱ در راست)
-        line_pen = QPen(QColor(LINE))
-        line_pen.setWidthF(0.9)
+        # خطوط شبکه روشن
+        line_pen = QPen(QColor(GRID_LINE))
+        line_pen.setWidthF(0.8)
         painter.setPen(line_pen)
         for i in range(self.cols + 1):
             x = w - i * cell_w
@@ -305,36 +385,10 @@ class MonthGrid(QWidget):
         for row in range(1, self.rows):
             y = header_h + row * cell_h
             painter.drawLine(QPointF(0, y), QPointF(w, y))
-        outer_pen = QPen(QColor(INK))
-        outer_pen.setWidthF(1.4)
-        painter.setPen(outer_pen)
-        painter.setBrush(Qt.BrushStyle.NoBrush)
-        painter.drawRect(QRectF(0.7, 0.7, w - 1.4, h - 1.4))
-
-        if self.with_header:
-            # شماره روزها (ارقام فارسی) — امروز با کپسول سبز مشخص می‌شود
-            painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
-            header_font = QFont(self.font())
-            header_font.setBold(True)
-            header_font.setPixelSize(max(9, min(12, int(cell_w * 0.45))))
-            painter.setFont(header_font)
-            for day in range(1, self.cols + 1):
-                num_rect = QRectF(w - day * cell_w, 0, cell_w, header_h)
-                disabled = day > self.days_in_month
-                if self.today_day == day and not disabled:
-                    pill = num_rect.adjusted(1.5, 3.0, -1.5, -3.0)
-                    painter.setPen(Qt.PenStyle.NoPen)
-                    painter.setBrush(QColor(INK))
-                    painter.drawRoundedRect(pill, 5, 5)
-                    painter.setPen(QColor(PAPER))
-                else:
-                    painter.setPen(QColor("#b3c7b7") if disabled else QColor(INK))
-                painter.drawText(num_rect, Qt.AlignmentFlag.AlignCenter,
-                                 jalali.to_persian_digits(day))
 
         # تیک خانه‌های علامت‌خورده
         if self.plan is not None:
-            check_pen = QPen(QColor(INK), 1.8, Qt.PenStyle.SolidLine,
+            check_pen = QPen(QColor(TEAL), 1.8, Qt.PenStyle.SolidLine,
                              Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
             painter.setPen(check_pen)
             painter.setBrush(Qt.BrushStyle.NoBrush)
@@ -384,13 +438,14 @@ class MonthGrid(QWidget):
 
 
 class MonthGridHeader(QWidget):
-    """نوار ثابت شماره روزهای جدول — بیرون از ناحیه اسکرول تا همیشه دیده شود."""
+    """نوار ثابت سربرگ جدول: نوار عنوان فیروزه‌ای + نوار شماره روزها."""
 
     def __init__(self, cols: int = models.MONTHLY_DAYS, parent=None):
         super().__init__(parent)
         self.cols = cols
         self.days_in_month = cols
         self.today_day: int | None = None
+        self.title = "کارها و پیگیری روزانه"
         self.setFixedHeight(GRID_HEADER_H)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
 
@@ -402,50 +457,62 @@ class MonthGridHeader(QWidget):
 
     def paintEvent(self, _event):
         painter = QPainter(self)
-        w = float(max(1, self.width()))
-        h = float(max(1, self.height()))
-        cell_w = w / self.cols
-        painter.fillRect(QRectF(0, 0, w, h), QColor(PAPER))
-        painter.fillRect(QRectF(0, 0, w, h), QColor(HEADER_TINT))
-
-        # خطوط عمودی ستون‌ها + کادر بیرونی بالا و کناره‌ها (ادامه کادر جدول بدنه)
-        line_pen = QPen(QColor(LINE))
-        line_pen.setWidthF(0.9)
-        painter.setPen(line_pen)
-        for i in range(self.cols + 1):
-            x = w - i * cell_w
-            painter.drawLine(QPointF(x, 0), QPointF(x, h))
-        outer_pen = QPen(QColor(INK))
-        outer_pen.setWidthF(1.4)
-        painter.setPen(outer_pen)
-        painter.drawLine(QPointF(0.7, 0.7), QPointF(w - 0.7, 0.7))
-        painter.drawLine(QPointF(0.7, 0.7), QPointF(0.7, h))
-        painter.drawLine(QPointF(w - 0.7, 0.7), QPointF(w - 0.7, h))
-
-        # شماره روزها (ارقام فارسی) — امروز با کپسول سبز مشخص می‌شود
         painter.setRenderHint(QPainter.RenderHint.Antialiasing, True)
+        w = float(max(1, self.width()))
+
+        # نوار عنوان فیروزه‌ای با گوشه‌های بالایی گرد
+        bar = QPainterPath()
+        r = float(CARD_RADIUS)
+        bar.moveTo(0, float(TITLE_BAR_H))
+        bar.lineTo(0, r)
+        bar.quadTo(0, 0, r, 0)
+        bar.lineTo(max(r, w - r), 0)
+        bar.quadTo(w, 0, w, r)
+        bar.lineTo(w, float(TITLE_BAR_H))
+        bar.closeSubpath()
+        painter.fillPath(bar, QColor(TEAL))
+
+        # عنوان نوار (راست‌چین)
+        title_font = QFont(self.font())
+        title_font.setBold(True)
+        title_font.setPixelSize(12)
+        painter.setFont(title_font)
+        painter.setPen(QColor("#ffffff"))
+        fm = QFontMetrics(title_font)
+        tx = w - 12.0 - fm.horizontalAdvance(self.title)
+        ty = (TITLE_BAR_H - fm.height()) / 2.0 + fm.ascent()
+        painter.drawText(QPointF(max(4.0, tx), ty), self.title)
+
+        # نوار شماره روزها
+        strip_top = float(TITLE_BAR_H)
+        painter.fillRect(QRectF(0, strip_top, w, float(DAY_STRIP_H)), QColor(STRIP_BG))
+        painter.setPen(QPen(QColor(SOFT_SEP), 1.0))
+        painter.drawLine(QPointF(0, strip_top + DAY_STRIP_H - 0.5),
+                         QPointF(w, strip_top + DAY_STRIP_H - 0.5))
+
+        cell_w = w / self.cols
         header_font = QFont(self.font())
         header_font.setBold(True)
-        header_font.setPixelSize(max(9, min(12, int(cell_w * 0.45))))
+        header_font.setPixelSize(max(9, min(11, int(cell_w * 0.46))))
         painter.setFont(header_font)
         for day in range(1, self.cols + 1):
-            num_rect = QRectF(w - day * cell_w, 0, cell_w, h)
+            num_rect = QRectF(w - day * cell_w, strip_top, cell_w, DAY_STRIP_H)
             disabled = day > self.days_in_month
             if self.today_day == day and not disabled:
-                pill = num_rect.adjusted(1.5, 3.0, -1.5, -3.0)
+                pill = num_rect.adjusted(2.5, 4.0, -2.5, -4.0)
                 painter.setPen(Qt.PenStyle.NoPen)
-                painter.setBrush(QColor(INK))
-                painter.drawRoundedRect(pill, 5, 5)
-                painter.setPen(QColor(PAPER))
+                painter.setBrush(QColor(TEAL))
+                painter.drawRoundedRect(pill, 7, 7)
+                painter.setPen(QColor("#ffffff"))
             else:
-                painter.setPen(QColor("#b3c7b7") if disabled else QColor(INK))
+                painter.setPen(QColor("#b9c7d3") if disabled else QColor(INK))
             painter.drawText(num_rect, Qt.AlignmentFlag.AlignCenter,
                              jalali.to_persian_digits(day))
         painter.end()
 
 
 class MonthlyPlanPage(QWidget):
-    """پلنر ماهانه با ساختار برگه نمونه: عنوان تزئینی، جدول ۳۱ روزه، اولویت‌ها، عادت‌ها و یادداشت."""
+    """پلنر ماهانه با طراحی بازطراحی‌شده: بنر بالا، جدول روزها، اولویت‌ها، یادداشت‌ها و عادت‌ساز."""
 
     def __init__(self, window):
         super().__init__()
@@ -469,90 +536,115 @@ class MonthlyPlanPage(QWidget):
 
     def _build(self):
         outer = QVBoxLayout(self)
-        outer.setContentsMargins(28, 20, 28, 20)
-        outer.setSpacing(10)
+        outer.setContentsMargins(12, 12, 12, 12)
+        outer.setSpacing(0)
 
-        self.header = SectionHeader(
-            "🗓 پلنر ماهانه",
-            "پلنر ماهانه: کارها و اولویت‌ها، جدول روزها، یادداشت‌ها و پیگیری عادت‌ها")
-        outer.addWidget(self.header)
-
-        # ---- نوار ابزار: ناوبری ماه + خروجی PDF
-        toolbar = QHBoxLayout()
-        toolbar.setSpacing(8)
-        self.btn_prev = QPushButton("▶")
-        self.btn_prev.setObjectName("iconBtn")
-        self.btn_prev.setFixedWidth(40)
-        self.btn_prev.setToolTip("ماه قبل")
-        self.btn_prev.setAccessibleName("ماه قبل")
-        self.btn_prev.clicked.connect(lambda: self.change_month(-1))
-        self.btn_next = QPushButton("◀")
-        self.btn_next.setObjectName("iconBtn")
-        self.btn_next.setFixedWidth(40)
-        self.btn_next.setToolTip("ماه بعد")
-        self.btn_next.setAccessibleName("ماه بعد")
-        self.btn_next.clicked.connect(lambda: self.change_month(1))
-        self.btn_today = QPushButton("امروز")
-        self.btn_today.clicked.connect(self.go_today)
-        self.month_label = QLabel()
-        self.month_label.setObjectName("h2")
-        self.month_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.month_label.setMinimumWidth(108)
-        self.hint_label = QLabel(
-            "هر ردیف جدول = اولویت هم‌شماره؛ برای علامت‌زدن روز روی خانه‌ها کلیک کن")
-        self.hint_label.setObjectName("dim")
-        self.hint_label.setStyleSheet(f"color: {theme.TEXT_DIM}; font-size: 11px;")
-        self.hint_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.hint_label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        self.btn_pdf = QPushButton("🖨 خروجی PDF")
-        self.btn_pdf.setToolTip("ذخیره برگه پلنر ماهانه به‌صورت PDF (A4 افقی)")
-        self.btn_pdf.clicked.connect(self.export_pdf_dialog)
-        toolbar.addWidget(self.btn_prev)
-        toolbar.addWidget(self.month_label)
-        toolbar.addWidget(self.btn_next)
-        toolbar.addWidget(self.btn_today)
-        toolbar.addSpacing(4)
-        toolbar.addWidget(self.hint_label, 1)
-        toolbar.addWidget(self.btn_pdf)
-        outer.addLayout(toolbar)
-
-        # ---- برگه سبز پلنر ماهانه
+        # ---- برگه روشن پلنر ماهانه
         self.sheet = QFrame()
         self.sheet.setObjectName("monthlySheet")
         self.sheet.setStyleSheet(_SHEET_QSS)
         self.sheet.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
-        self.sheet.setMinimumHeight(470)
         pal = self.sheet.palette()
-        placeholder = QColor(INK_SOFT)
-        placeholder.setAlpha(150)
+        placeholder = QColor(PLACEHOLDER)
         pal.setColor(QPalette.ColorRole.PlaceholderText, placeholder)
         self.sheet.setPalette(pal)
-        self.sheet.setAccessibleName("برگه پلنر برنامه‌ریزی ماهانه")
+        self.sheet.setAccessibleName("پلنر ماهانه")
         sheet_lay = QVBoxLayout(self.sheet)
-        sheet_lay.setContentsMargins(18, 10, 18, 12)
-        sheet_lay.setSpacing(6)
+        sheet_lay.setContentsMargins(16, 12, 16, 12)
+        sheet_lay.setSpacing(10)
 
-        # عنوان وسط با برگ‌های تزئینی
-        title_row = QHBoxLayout()
-        title_row.setSpacing(10)
-        title_row.addStretch()
-        title_row.addWidget(LeafOrnament(mirrored=False))
-        self.title_label = QLabel("پلنر برنامه‌ریزی ماهانه")
-        self.title_label.setObjectName("sheetTitle")
+        # ---- بنر بالا: عنوان وسط + ناوبری ماه/امروز/PDF + نقطه مرجانی
+        self.banner = QFrame()
+        self.banner.setObjectName("monthlyBanner")
+        self.banner.setFixedHeight(BANNER_H)
+        banner_lay = QHBoxLayout(self.banner)
+        banner_lay.setContentsMargins(10, 0, 12, 0)
+        banner_lay.setSpacing(8)
+
+        # سمت راست بصری (در RTL اولین آیتم): نقطه مرجانی
+        right_cluster = QWidget()
+        right_cluster.setFixedWidth(BANNER_SIDE_W)
+        rc_lay = QHBoxLayout(right_cluster)
+        rc_lay.setContentsMargins(0, 0, 0, 0)
+        rc_lay.setSpacing(0)
+        self.coral_dot = QLabel()
+        self.coral_dot.setObjectName("coralDot")
+        self.coral_dot.setFixedSize(10, 10)
+        rc_lay.addWidget(self.coral_dot, 0, Qt.AlignmentFlag.AlignVCenter)
+        rc_lay.addStretch(1)
+        banner_lay.addWidget(right_cluster)
+
+        # وسط: عنوان و زیرعنوان
+        center_box = QWidget()
+        center_lay = QVBoxLayout(center_box)
+        center_lay.setContentsMargins(0, 0, 0, 0)
+        center_lay.setSpacing(1)
+        center_lay.addStretch(1)
+        self.title_label = QLabel("پلنر ماهانه")
+        self.title_label.setObjectName("bannerTitle")
         self.title_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        title_row.addWidget(self.title_label)
-        title_row.addWidget(LeafOrnament(mirrored=True))
-        title_row.addStretch()
-        sheet_lay.addLayout(title_row)
-        self.sheet_month_label = QLabel()
-        self.sheet_month_label.setObjectName("sheetMonth")
-        self.sheet_month_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        sheet_lay.addWidget(self.sheet_month_label)
+        self.banner_subtitle = QLabel("برنامه‌ریزی، پیگیری و پیشرفت")
+        self.banner_subtitle.setObjectName("bannerSubtitle")
+        self.banner_subtitle.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        center_lay.addWidget(self.title_label)
+        center_lay.addWidget(self.banner_subtitle)
+        center_lay.addStretch(1)
+        banner_lay.addWidget(center_box, 1)
 
-        # ---- ردیف میانی: جدول روزها (چپ) + کارها و اولویت‌ها (راست)
-        # نوار عنوان پنل اولویت‌ها و نوار شماره روزهای جدول ثابت می‌مانند و فقط
-        # ردیف‌ها داخل یک QScrollArea مشترک اسکرول می‌شوند تا با افزودن ردیف
-        # بیشتر از فضای موجود، هر دو هم‌تراز و هم‌زمان حرکت کنند.
+        # سمت چپ بصری: ناوبری ماه + امروز + خروجی PDF
+        left_cluster = QWidget()
+        left_cluster.setFixedWidth(BANNER_SIDE_W)
+        lc_lay = QHBoxLayout(left_cluster)
+        lc_lay.setContentsMargins(0, 0, 0, 0)
+        lc_lay.setSpacing(4)
+
+        self.btn_prev = QPushButton("▶")
+        self.btn_prev.setObjectName("bannerIconBtn")
+        self.btn_prev.setFixedSize(24, 26)
+        self.btn_prev.setToolTip("ماه قبل")
+        self.btn_prev.setAccessibleName("ماه قبل")
+        self.btn_prev.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_prev.clicked.connect(lambda: self.change_month(-1))
+
+        self.month_label = QLabel()
+        self.month_label.setObjectName("bannerMonth")
+        self.month_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.month_label.setFixedSize(78, 26)
+
+        self.btn_next = QPushButton("◀")
+        self.btn_next.setObjectName("bannerIconBtn")
+        self.btn_next.setFixedSize(24, 26)
+        self.btn_next.setToolTip("ماه بعد")
+        self.btn_next.setAccessibleName("ماه بعد")
+        self.btn_next.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_next.clicked.connect(lambda: self.change_month(1))
+
+        self.btn_today = QPushButton("امروز")
+        self.btn_today.setObjectName("bannerBtn")
+        self.btn_today.setFixedSize(42, 26)
+        self.btn_today.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_today.clicked.connect(self.go_today)
+
+        self.btn_pdf = QPushButton("🖨 PDF")
+        self.btn_pdf.setObjectName("bannerBtn")
+        self.btn_pdf.setFixedSize(60, 26)
+        self.btn_pdf.setToolTip("ذخیره برگه پلنر ماهانه به‌صورت PDF (A4 افقی)")
+        self.btn_pdf.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_pdf.clicked.connect(self.export_pdf_dialog)
+
+        # در چیدمان RTL اولین آیتم سمت راست قرار می‌گیرد
+        lc_lay.addWidget(self.btn_prev)
+        lc_lay.addWidget(self.month_label)
+        lc_lay.addWidget(self.btn_next)
+        lc_lay.addWidget(self.btn_today)
+        lc_lay.addWidget(self.btn_pdf)
+        banner_lay.addWidget(left_cluster)
+
+        sheet_lay.addWidget(self.banner)
+
+        # ---- ردیف میانی: جدول روزها (چپ) + اولویت‌های ماه (راست)
+        # سربرگ‌ها ثابت‌اند و ردیف‌های هر دو پنل داخل یک QScrollArea مشترک
+        # اسکرول می‌شوند تا با افزودن ردیف بیشتر از ۱۰، هم‌تراز و هم‌زمان حرکت کنند.
         self.middle_board = QWidget()
         board_lay = QVBoxLayout(self.middle_board)
         board_lay.setContentsMargins(0, 0, 0, 0)
@@ -563,32 +655,45 @@ class MonthlyPlanPage(QWidget):
             QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         board_head_lay = QHBoxLayout(self.board_header_wrap)
         board_head_lay.setContentsMargins(0, 0, 0, 0)
-        board_head_lay.setSpacing(12)
+        board_head_lay.setSpacing(CARD_GAP)
 
-        # سربرگ ثابت پنل «کارها و اولویت‌ها» + دکمه افزودن مورد جدید
+        # سربرگ پنل «اولویت‌های ماه»: نوار سرمه‌ای + فاصله هم‌ارتفاع نوار روزها
         self.priority_header = QFrame()
-        self.priority_header.setObjectName("priorityHeader")
-        self.priority_header.setFixedWidth(236)
+        self.priority_header.setObjectName("priorityHeaderWrap")
+        self.priority_header.setFixedWidth(PRIORITY_PANEL_W)
         self.priority_header.setFixedHeight(GRID_HEADER_H)
-        head_lay = QHBoxLayout(self.priority_header)
-        head_lay.setContentsMargins(8, 0, 8, 0)
-        head_lay.setSpacing(4)
+        ph_lay = QVBoxLayout(self.priority_header)
+        ph_lay.setContentsMargins(0, 0, 0, 0)
+        ph_lay.setSpacing(0)
+
+        priority_title_bar = QFrame()
+        priority_title_bar.setObjectName("navyTitleBar")
+        priority_title_bar.setFixedHeight(TITLE_BAR_H)
+        ptb_lay = QHBoxLayout(priority_title_bar)
+        ptb_lay.setContentsMargins(10, 0, 8, 0)
+        ptb_lay.setSpacing(4)
+        p_title = QLabel("اولویت‌های ماه")
+        p_title.setObjectName("panelTitleLight")
+        p_title.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.priority_title_label = p_title
         self.btn_add_priority = QPushButton("+")
         self.btn_add_priority.setObjectName("addPriorityBtn")
-        self.btn_add_priority.setFixedSize(22, 22)
+        self.btn_add_priority.setFixedSize(20, 20)
         self.btn_add_priority.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.btn_add_priority.setToolTip("افزودن مورد جدید به کارها و اولویت‌ها")
+        self.btn_add_priority.setToolTip("افزودن مورد جدید به اولویت‌های ماه")
         self.btn_add_priority.setAccessibleName("افزودن مورد جدید")
         self.btn_add_priority.clicked.connect(self.add_priority)
-        p_title = QLabel("کارها و اولویت‌ها")
-        p_title.setObjectName("panelTitle")
-        p_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        head_lay.addSpacing(22)  # در RTL اول = راست؛ هم‌اندازه دکمه تا عنوان وسط بماند
-        head_lay.addWidget(p_title, 1)
-        head_lay.addWidget(self.btn_add_priority)
+        ptb_lay.addWidget(p_title, 1)
+        ptb_lay.addWidget(self.btn_add_priority, 0, Qt.AlignmentFlag.AlignVCenter)
+        ph_lay.addWidget(priority_title_bar)
+
+        priority_spacer = QFrame()
+        priority_spacer.setObjectName("prioritySpacer")
+        priority_spacer.setFixedHeight(DAY_STRIP_H)
+        ph_lay.addWidget(priority_spacer)
         board_head_lay.addWidget(self.priority_header)
 
-        # سربرگ ثابت شماره روزهای جدول
+        # سربرگ جدول: نوار عنوان فیروزه‌ای + شماره روزها
         self.grid_header = MonthGridHeader(models.MONTHLY_DAYS)
         board_head_lay.addWidget(self.grid_header, 1)
         board_lay.addWidget(self.board_header_wrap)
@@ -606,11 +711,11 @@ class MonthlyPlanPage(QWidget):
         self.middle_inner.setObjectName("boardInner")
         middle = QHBoxLayout(self.middle_inner)
         middle.setContentsMargins(0, 0, 0, 0)
-        middle.setSpacing(12)
+        middle.setSpacing(CARD_GAP)
 
         self.priority_panel = QFrame()
-        self.priority_panel.setObjectName("priorityRowsPanel")
-        self.priority_panel.setFixedWidth(236)
+        self.priority_panel.setObjectName("priorityPanel")
+        self.priority_panel.setFixedWidth(PRIORITY_PANEL_W)
         self.priority_panel.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
         p_lay = QVBoxLayout(self.priority_panel)
         p_lay.setContentsMargins(8, 0, 8, 0)
@@ -638,25 +743,41 @@ class MonthlyPlanPage(QWidget):
         self.middle_scroll.viewport().installEventFilter(self)
         self.middle_scroll.verticalScrollBar().rangeChanged.connect(self._align_board_header)
 
-        # ---- ردیف پایین: عادت و پیگیری (راست) + یادداشت‌ها (چپ)
+        # ---- ردیف پایین: عادت‌ساز ماهانه (راست) + یادداشت‌ها و ایده‌ها (چپ)
         bottom = QHBoxLayout()
-        bottom.setSpacing(12)
+        bottom.setSpacing(CARD_GAP)
 
         self.habit_panel = QFrame()
-        self.habit_panel.setObjectName("paperPanel")
-        self.habit_panel.setFixedWidth(330)
-        self.habit_panel.setFixedHeight(150)
+        self.habit_panel.setObjectName("habitCard")
+        self.habit_panel.setFixedWidth(PRIORITY_PANEL_W)
+        self.habit_panel.setFixedHeight(BOTTOM_CARD_H)
         h_lay = QVBoxLayout(self.habit_panel)
-        h_lay.setContentsMargins(10, 6, 10, 7)
-        h_lay.setSpacing(2)
-        h_title = QLabel("عادت و پیگیری")
-        h_title.setObjectName("panelTitle")
-        h_title.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        h_lay.addWidget(h_title)
+        h_lay.setContentsMargins(0, 0, 0, 0)
+        h_lay.setSpacing(0)
+
+        habit_header = QFrame()
+        habit_header.setObjectName("navyTitleBar")
+        habit_header.setFixedHeight(BOTTOM_HEADER_H)
+        hh_lay = QHBoxLayout(habit_header)
+        hh_lay.setContentsMargins(10, 0, 10, 0)
+        hh_lay.setSpacing(0)
+        h_title = QLabel("عادت‌ساز ماهانه")
+        h_title.setObjectName("panelTitleLightSmall")
+        h_title.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.habits_title_label = h_title
+        hh_lay.addWidget(h_title)
+        h_lay.addWidget(habit_header)
+
+        habit_body = QFrame()
+        habit_body.setObjectName("cardBody")
+        h_lay.addWidget(habit_body, 1)
+        hb_lay = QVBoxLayout(habit_body)
+        hb_lay.setContentsMargins(8, 5, 8, 5)
+        hb_lay.setSpacing(0)
         habit_grid = QGridLayout()
-        habit_grid.setContentsMargins(0, 2, 0, 0)
-        habit_grid.setHorizontalSpacing(12)
-        habit_grid.setVerticalSpacing(1)
+        habit_grid.setContentsMargins(0, 0, 0, 0)
+        habit_grid.setHorizontalSpacing(8)
+        habit_grid.setVerticalSpacing(2)
         habit_grid.setColumnStretch(0, 1)
         habit_grid.setColumnStretch(1, 1)
         self.habit_checks: list[QCheckBox] = []
@@ -665,50 +786,79 @@ class MonthlyPlanPage(QWidget):
             cell = QWidget()
             c_lay = QHBoxLayout(cell)
             c_lay.setContentsMargins(0, 0, 0, 0)
-            c_lay.setSpacing(5)
+            c_lay.setSpacing(4)
+            edit = QLineEdit()
+            edit.setFixedHeight(16)
+            edit.setMaxLength(40)
+            edit.setPlaceholderText("عادت…")
+            edit.setToolTip(f"عادت {jalali.to_persian_digits(idx + 1)}")
+            edit.textChanged.connect(lambda text, i=idx: self._on_habit_label_changed(i, text))
             cb = QCheckBox()
+            cb.setFixedSize(16, 16)
             cb.setCursor(Qt.CursorShape.PointingHandCursor)
             cb.setToolTip(f"انجام عادت {jalali.to_persian_digits(idx + 1)}")
             cb.toggled.connect(lambda checked, i=idx: self._on_habit_done_changed(i, checked))
-            edit = QLineEdit()
-            edit.setFixedHeight(19)
-            edit.setMaxLength(40)
-            edit.setPlaceholderText("عادت…")
-            edit.textChanged.connect(lambda text, i=idx: self._on_habit_label_changed(i, text))
-            c_lay.addWidget(cb, 0, Qt.AlignmentFlag.AlignVCenter)
+            # در RTL: متن (ادیت) راست و چک‌باکس سمت چپ آن، مطابق طرح مرجع
             c_lay.addWidget(edit, 1)
+            c_lay.addWidget(cb, 0, Qt.AlignmentFlag.AlignVCenter)
             row, col = divmod(idx, 2)
             habit_grid.addWidget(cell, row, col)
             self.habit_checks.append(cb)
             self.habit_edits.append(edit)
-        h_lay.addLayout(habit_grid)
-        h_lay.addStretch()
+        hb_lay.addLayout(habit_grid)
+        hb_lay.addStretch(1)
         bottom.addWidget(self.habit_panel)
 
         self.notes_panel = QFrame()
-        self.notes_panel.setObjectName("paperPanel")
-        self.notes_panel.setFixedHeight(150)
+        self.notes_panel.setObjectName("notesCard")
+        self.notes_panel.setFixedHeight(BOTTOM_CARD_H)
         n_lay = QVBoxLayout(self.notes_panel)
-        n_lay.setContentsMargins(12, 6, 12, 7)
-        n_lay.setSpacing(1)
-        n_title = QLabel("یادداشت‌ها")
-        n_title.setObjectName("panelTitle")
-        # در چیدمان RTL فارسی، Qt پرچم AlignRight/AlignLeft را آینه می‌کند؛
-        # بنابراین AlignLeft از نظر بصری متن را به لبه راست پنل می‌چسباند.
-        n_title.setAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-        n_lay.addWidget(n_title)
-        self.notes_title = n_title
+        n_lay.setContentsMargins(0, 0, 0, 0)
+        n_lay.setSpacing(0)
+
+        notes_header = QFrame()
+        notes_header.setObjectName("tealTitleBar")
+        notes_header.setFixedHeight(BOTTOM_HEADER_H)
+        nh_lay = QHBoxLayout(notes_header)
+        nh_lay.setContentsMargins(10, 0, 10, 0)
+        nh_lay.setSpacing(0)
+        self.notes_title = QLabel("یادداشت‌ها و ایده‌ها")
+        self.notes_title.setObjectName("panelTitleLightSmall")
+        self.notes_title.setAlignment(
+            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        nh_lay.addWidget(self.notes_title)
+        n_lay.addWidget(notes_header)
+
+        notes_body = QFrame()
+        notes_body.setObjectName("cardBody")
+        n_lay.addWidget(notes_body, 1)
+        nb_lay = QVBoxLayout(notes_body)
+        nb_lay.setContentsMargins(16, 4, 16, 3)
+        nb_lay.setSpacing(0)
         self.note_lines: list[QLineEdit] = []
         for i in range(5):
             line = QLineEdit()
-            line.setFixedHeight(20)
+            line.setObjectName("noteLine")
+            line.setFixedHeight(15)
             line.setMaxLength(200)
             if i == 0:
                 line.setPlaceholderText("یادداشت‌های این ماه…")
             line.textChanged.connect(lambda text, idx=i: self._on_note_changed(idx, text))
-            n_lay.addWidget(line)
+            nb_lay.addWidget(line)
             self.note_lines.append(line)
-        n_lay.addStretch()
+
+        month_row = QHBoxLayout()
+        month_row.setContentsMargins(0, 0, 0, 0)
+        month_row.setSpacing(4)
+        month_prefix = QLabel("ماه:")
+        month_prefix.setObjectName("monthPrefix")
+        self.sheet_month_label = QLabel()
+        self.sheet_month_label.setObjectName("monthValue")
+        month_row.addWidget(month_prefix)
+        month_row.addWidget(self.sheet_month_label)
+        month_row.addStretch(1)
+        nb_lay.addLayout(month_row)
+
         bottom.addWidget(self.notes_panel, 1)
         sheet_lay.addLayout(bottom)
 
@@ -830,7 +980,8 @@ class MonthlyPlanPage(QWidget):
         self.priority_remove_btns = []
         count = max(1, int(count))
         for i in range(count):
-            row_w = QWidget()
+            row_w = QFrame()
+            row_w.setObjectName("priorityRow")
             row_w.setMinimumHeight(MIN_ROW_H)
             row_w.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding)
             row_lay = QHBoxLayout(row_w)
@@ -839,11 +990,11 @@ class MonthlyPlanPage(QWidget):
             num = QLabel(jalali.to_persian_digits(i + 1))
             num.setObjectName("priorityNum")
             num.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            num.setFixedSize(17, 17)
+            num.setFixedSize(18, 18)
             edit = QLineEdit()
-            edit.setFixedHeight(19)
+            edit.setFixedHeight(22)
             edit.setMaxLength(70)
-            edit.setPlaceholderText("مورد جدید…")
+            edit.setPlaceholderText("افزودن مورد جدید…")
             edit.setToolTip(f"اولویت {jalali.to_persian_digits(i + 1)}")
             edit.textChanged.connect(lambda text, idx=i: self._on_priority_changed(idx, text))
             row_lay.addWidget(num, 0, Qt.AlignmentFlag.AlignVCenter)
@@ -942,7 +1093,7 @@ class MonthlyPlanPage(QWidget):
     # ------------------------------------------------------------ افزودن/حذف اولویت
 
     def add_priority(self) -> int | None:
-        """افزودن ردیف جدید به «کارها و اولویت‌ها» و هم‌زمان به جدول روزها."""
+        """افزودن ردیف جدید به «اولویت‌های ماه» و هم‌زمان به جدول روزها."""
         if self.plan is None:
             return None
         row = self.plan.add_priority()
@@ -1036,7 +1187,7 @@ class MonthlyPlanPage(QWidget):
         writer.setPageOrientation(QPageLayout.Orientation.Landscape)
         writer.setPageMargins(QMarginsF(8, 8, 8, 8), QPageLayout.Unit.Millimeter)
         writer.setResolution(150)
-        writer.setTitle("پلنر برنامه‌ریزی ماهانه")
+        writer.setTitle("پلنر ماهانه")
         self._render_full_sheet(writer)
         return path
 

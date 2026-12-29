@@ -295,9 +295,13 @@ def test_monthly_planner(app, window, store, today):
     assert "پلنر ماهانه" in window._nav_buttons["monthly_plan"].text()
     assert window.stack.currentWidget() is mp
 
-    # ساختار برگه مطابق نمونه: عنوان وسط، جدول ۱۰×۳۱، ۱۰ اولویت، ۱۰ عادت، ۵ خط یادداشت
-    assert mp.header.title_label.text() == "🗓 پلنر ماهانه"
-    assert mp.title_label.text() == "پلنر برنامه‌ریزی ماهانه"
+    # ساختار برگه جدید مطابق طرح: بنر سرمه‌ای، جدول ۱۰×۳۱، ۱۰ اولویت، ۱۰ عادت، ۵ خط یادداشت
+    assert not hasattr(mp, "header")
+    assert mp.title_label.text() == "پلنر ماهانه"
+    assert mp.banner_subtitle.text() == "برنامه‌ریزی، پیگیری و پیشرفت"
+    assert mp.grid_header.title == "کارها و پیگیری روزانه"
+    assert mp.priority_title_label.text() == "اولویت‌های ماه"
+    assert mp.habits_title_label.text() == "عادت‌ساز ماهانه"
     assert (mp.grid.rows, mp.grid.cols) == (10, 31)
     assert len(mp.priority_fields) == 10 and len(mp.priority_num_labels) == 10
     assert [lbl.text() for lbl in mp.priority_num_labels] == [
@@ -307,14 +311,11 @@ def test_monthly_planner(app, window, store, today):
     assert len(mp.note_lines) == 5
     assert all(isinstance(f, QLineEdit) for f in mp.priority_fields + mp.note_lines)
     # عنوان پنل یادداشت‌ها از نظر بصری راست‌چین است (Qt در RTL پرچم را آینه می‌کند)
-    assert mp.notes_title.text() == "یادداشت‌ها"
+    assert mp.notes_title.text() == "یادداشت‌ها و ایده‌ها"
     assert mp.notes_title.alignment() & Qt.AlignmentFlag.AlignLeft
-    _img = mp.notes_title.grab().toImage()
-    _dark_xs = [x for y in range(_img.height()) for x in range(_img.width())
-                if (_c := _img.pixelColor(x, y)).alpha() > 50
-                and _c.red() < 150 and _c.green() < 190 and _c.blue() < 160]
-    assert _dark_xs and min(_dark_xs) > mp.notes_title.width() // 2, (
-        min(_dark_xs), mp.notes_title.width())
+    # ستون عادت‌ها هم‌عرض ستون اولویت‌هاست (طرح دو ستونی متقارن)
+    assert mp.habit_panel.width() == mp.priority_panel.width() == 224
+    assert mp.habit_panel.width() == mp.priority_header.width()
 
     # ماه جاری + ارقام فارسی + ناوبری ماه
     jy, jm, _jd = jalali.date_to_jalali(today)
