@@ -22,6 +22,7 @@ DEFAULT_STORE: dict = {
     "study_logs": [],
     "planned": [],
     "monthly_plans": [],
+    "daily_plans": [],
     "settings": {
         "active_roadmap_id": "",
         "theme": "violet",
@@ -55,6 +56,7 @@ class Store:
         self.study_logs: list[models.StudyLog] = []
         self.planned: list[models.PlannedActivity] = []
         self.monthly_plans: dict[str, models.MonthlyPlan] = {}
+        self.daily_plans: dict[str, models.DailyPlan] = {}
         self.settings: dict = {}
 
         self.load()
@@ -63,6 +65,7 @@ class Store:
 
     def load(self):
         self.monthly_plans = {}
+        self.daily_plans = {}
         data = self._read_json(self.path)
         if not data:
             data = dict(DEFAULT_STORE)
@@ -88,6 +91,12 @@ class Store:
             plan = models.MonthlyPlan.from_dict(item)
             if plan.jy > 0:
                 self.monthly_plans[plan.key()] = plan
+        daily_raw = data.get("daily_plans", [])
+        for item in (daily_raw if isinstance(daily_raw, list) else []):
+            if not isinstance(item, dict) or not item.get("date"):
+                continue
+            daily = models.DailyPlan.from_dict(item)
+            self.daily_plans[daily.key()] = daily
         self.settings = {**DEFAULT_STORE["settings"], **data.get("settings", {})}
         # ماموریت‌های دوره‌های گذشته باید در دوره جدید «انجام‌نشده» و در صورت
         # گسستن زنجیره، صفر شوند.
@@ -121,6 +130,8 @@ class Store:
             "planned": [p.to_dict() for p in self.planned],
             "monthly_plans": [p.to_dict() for p in
                               sorted(self.monthly_plans.values(), key=lambda p: (p.jy, p.jm))],
+            "daily_plans": [p.to_dict() for p in
+                            sorted(self.daily_plans.values(), key=lambda p: p.date)],
             "settings": self.settings,
         }
         self._atomic_write(self.path, data)
@@ -429,6 +440,17 @@ class Store:
         self.monthly_plans[plan.key()] = plan
         return plan
 
+    # ------------------------------------------------------------ پلنر روزانه
+
+    def daily_plan_for(self, day: _dt.date) -> models.DailyPlan:
+        """پلنر روز؛ اگر ذخیره نشده باشد یک نسخه خالی (بدون ثبت در استور) می‌سازد."""
+        plan = self.daily_plans.get(models.DailyPlan.key_for(day))
+        return plan if plan is not None else models.DailyPlan(date=day)
+
+    def set_daily_plan(self, plan: models.DailyPlan) -> models.DailyPlan:
+        self.daily_plans[plan.key()] = plan
+        return plan
+
     # ------------------------------------------------------------ گزارش‌های محاسباتی
 
     def upcoming_deadlines(self, days: int = 30) -> list[tuple[models.Task, str, int]]:
@@ -550,6 +572,7 @@ class Store:
         self.study_logs = []
         self.planned = []
         self.monthly_plans = {}
+        self.daily_plans = {}
         self.settings = dict(DEFAULT_STORE["settings"])
 
     # ------------------------------------------------------------ ددلاین‌های دستی/فایل

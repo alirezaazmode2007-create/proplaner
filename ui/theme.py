@@ -323,6 +323,32 @@ def monthly_palette(name: str | None = None) -> dict:
     return dict(theme_meta(name or _active_name)["monthly"])
 
 
+def daily_palette(name: str | None = None) -> dict:
+    """پالت صفحه پلنر روزانه و تقویم آن (از رنگ‌های تم فعال)."""
+    t = theme_meta(name or _active_name)["tokens"]
+    accent = t["ACCENT"]
+    accent2 = t["ACCENT_2"]
+    return {
+        "BG": t["BG"],
+        "BG_CARD": t["BG_CARD"],
+        "BG_ALT": t["BG_ALT"],
+        "BG_ELEV": t["BG_ELEV"],
+        "ACCENT": accent,
+        "ACCENT_2": accent2,
+        "ACCENT_HOVER": t["ACCENT_HOVER"],
+        "TEXT": t["TEXT"],
+        "TEXT_DIM": t["TEXT_DIM"],
+        "BORDER": t["BORDER"],
+        "BORDER_ACCENT": rgba(accent, 0.62),
+        "ACCENT_SOFT": rgba(accent, 0.20),
+        "ACCENT_FAINT": rgba(accent, 0.09),
+        "ACCENT_2_SOFT": rgba(accent2, 0.16),
+        "LINE": rgba(t["TEXT_DIM"], 0.30),
+        "RED": t["RED"],
+        "GREEN": t["GREEN"],
+    }
+
+
 def rgba(color: str, alpha: float) -> str:
     """تبدیل رنگ HEX به رشته rgba برای QSS/استایل درون‌خطی."""
     h = str(color).strip().lstrip("#")

@@ -23,7 +23,7 @@ from pro_planner.features import reports  # noqa: E402
 from pro_planner.ui import charts, theme  # noqa: E402
 from pro_planner.ui.theme import stylesheet  # noqa: E402
 from pro_planner.ui.main_window import MainWindow  # noqa: E402
-from pro_planner.ui.daily_plan_page import ActivityDialog  # noqa: E402
+from pro_planner.ui.daily_plan_page import ActivityDialog, REVIEW_QUESTIONS  # noqa: E402
 from pro_planner.ui.study_page import StudyLogDialog  # noqa: E402
 from pro_planner.ui.goals_page import AchievementDialog, GoalDialog, MissionRow  # noqa: E402
 from pro_planner.ui.deadlines_page import DeadlineDialog  # noqa: E402
@@ -271,6 +271,186 @@ def test_daily_calendar_and_layout(app, window, store, today):
     assert app.layoutDirection() == Qt.LayoutDirection.RightToLeft
     assert window.layoutDirection() == Qt.LayoutDirection.RightToLeft
     print("  daily/calendar/layout OK")
+
+
+def test_daily_planner_redesign(app, window, store, today):
+    """پلنر روزانه جدید: ساختار Daily Planner، تعامل/ذخیره روزانه، تقویم هم‌تم و تم‌پذیری."""
+    import json
+
+    window.resize(1480, 900)
+    window.navigate("daily_plan")
+    flush(app)
+    dp = window.daily_plan_page
+    dp.select_day(today)
+    flush(app)
+
+    # ---- ساختار برگه و کارت‌های طرح
+    assert dp.sheet.objectName() == "dailySheet"
+    assert dp.header.title_label.text() == "📅 پلنر روزانه"
+    assert dp.header.sub_label.text() == "برنامه  •  تمرکز  •  دستاورد"
+    assert dp.header.date_label.text() == jalali.format_jalali(today)
+    assert "ماهانه" not in dp.header.title_label.text()
+    assert dp.footer_label.text() == "فردای بهتر"
+    assert len(dp.goal_fields) == models.DAILY_GOALS == 3
+    assert [lbl.text() for lbl in dp.goal_num_labels] == ["۱", "۲", "۳"]
+    assert [cb.text() for cb in dp.priority_checks] == ["زیاد", "متوسط", "کم"]
+    assert len(dp.mood_buttons) == models.DAILY_MOOD_MAX == 5
+    assert len(dp.water_buttons) == models.DAILY_WATER_MAX == 5
+    assert len(dp.todo_checks) == len(dp.todo_fields) == models.DAILY_TODO_ROWS
+    assert len(dp.schedule_fields) == len(dp.schedule_times) == models.DAILY_SCHEDULE_SLOTS == 17
+    assert dp.schedule_times[0].text() == "۰۶:۰۰ –"
+    assert dp.schedule_times[-1].text() == "۲۲:۰۰ –"
+    assert all(_no_ascii_digits(lbl.text()) for lbl in dp.schedule_times)
+    assert [cb.text() for cb in dp.review_checks] == REVIEW_QUESTIONS
+    assert all(_no_ascii_digits(lbl.text()) for lbl in dp.goal_num_labels)
+
+    # تقویم شمسی ۴۲ خانه‌ای هنوز سر جایش است و با تم روزانه استایل می‌گیرد
+    assert len(dp.cells) == 42
+    assert all(cell.day is not None and cell.objectName() == "dayCell" for cell in dp.cells)
+    assert dp.calendar_card.objectName() == "calendarCard"
+    pal = theme.daily_palette()
+    selected_cell = next(c for c in dp.cells if c.day == today)
+    assert pal["ACCENT"] in selected_cell.styleSheet()
+
+    # ---- تعامل: اهداف، اولویت، حال‌وهوا، آب، کارها، زمان‌بندی، یادداشت، مرور
+    assert dp.plan is not None and dp.plan.key() == today.isoformat()
+    dp.goal_fields[0].setText("هدف اول تست")
+    dp.goal_fields[1].setText("هدف دوم تست")
+    dp.priority_checks[0].setChecked(True)
+    QTest.mouseClick(dp.mood_buttons[2], Qt.MouseButton.LeftButton)
+    QTest.mouseClick(dp.water_buttons[2], Qt.MouseButton.LeftButton)
+    flush(app)
+    assert dp.plan.goals[0] == "هدف اول تست" and dp.plan.goals[1] == "هدف دوم تست"
+    assert dp.plan.priorities == [True, False, False]
+    assert dp.plan.mood == 2
+    assert dp.plan.water == 3 and dp.water_buttons[2].isChecked()
+    # کلیک دوباره روی همان لیوان یکی کم می‌کند و کلیک بعدی برمی‌گرداند
+    QTest.mouseClick(dp.water_buttons[2], Qt.MouseButton.LeftButton)
+    flush(app)
+    assert dp.plan.water == 2 and not dp.water_buttons[2].isChecked()
+    QTest.mouseClick(dp.water_buttons[2], Qt.MouseButton.LeftButton)
+    flush(app)
+    assert dp.plan.water == 3
+
+    dp.todo_fields[0].setText("کار اول امروز")
+    dp.todo_checks[0].setChecked(True)
+    dp.todo_fields[1].setText("کار دوم امروز")
+    dp.schedule_fields[3].setText("جلسه تیم")
+    dp.schedule_fields[-1].setText("مطالعه شب")
+    dp.notes_edit.setPlainText("یادداشت امروز")
+    dp.review_checks[1].setChecked(True)
+    assert dp.plan.todos[0].text == "کار اول امروز" and dp.plan.todos[0].done is True
+    assert dp.plan.todos[1].text == "کار دوم امروز" and dp.plan.todos[1].done is False
+    assert dp.plan.schedule[3] == "جلسه تیم" and dp.plan.schedule[-1] == "مطالعه شب"
+    assert dp.plan.notes == "یادداشت امروز"
+    assert dp.plan.review == [False, True, False]
+
+    # ذخیره روی دیسک و خواندن با استور تازه
+    dp.flush_pending()
+    with open(store.path, encoding="utf-8") as f:
+        raw = json.load(f)
+    saved = next(p for p in raw["daily_plans"] if p["date"] == today.isoformat())
+    assert saved["goals"][0] == "هدف اول تست"
+    assert saved["priorities"] == [True, False, False]
+    assert (saved["mood"], saved["water"]) == (2, 3)
+    assert saved["todos"][0] == {"text": "کار اول امروز", "done": True}
+    assert saved["todos"][1] == {"text": "کار دوم امروز", "done": False}
+    assert saved["schedule"][3] == "جلسه تیم" and saved["schedule"][-1] == "مطالعه شب"
+    assert saved["notes"] == "یادداشت امروز" and saved["review"] == [False, True, False]
+    loaded = Store(store.data_dir).daily_plan_for(today)
+    assert loaded.goals[0] == "هدف اول تست" and loaded.mood == 2 and loaded.water == 3
+    assert loaded.todos[0].done is True and loaded.schedule[3] == "جلسه تیم"
+    assert loaded.notes == "یادداشت امروز" and loaded.review[1] is True
+
+    # سوییچ روز: روز دیگر خالی است و برگشت داده‌ها را برمی‌گرداند
+    other_day = today - _dt.timedelta(days=2)
+    dp.select_day(other_day)
+    flush(app)
+    assert dp.plan.date == other_day and dp.goal_fields[0].text() == ""
+    assert not dp.todo_checks[0].isChecked() and not dp.priority_checks[0].isChecked()
+    assert dp.header.date_label.text() == jalali.format_jalali(other_day)
+    dp.select_day(today)
+    flush(app)
+    assert dp.goal_fields[0].text() == "هدف اول تست"
+    assert dp.goal_fields[1].text() == "هدف دوم تست"
+    assert dp.priority_checks[0].isChecked() and dp.todo_checks[0].isChecked()
+    assert dp.todo_fields[0].text() == "کار اول امروز"
+    assert dp.schedule_fields[3].text() == "جلسه تیم"
+    assert dp.notes_edit.toPlainText() == "یادداشت امروز"
+    assert dp.review_checks[1].isChecked()
+    assert dp.mood_buttons[2].isChecked() and dp.water_buttons[2].isChecked()
+
+    # رفرش سراسری بدون از دست رفتن داده
+    window.reload_all()
+    flush(app)
+    dp = window.daily_plan_page
+    assert dp.goal_fields[0].text() == "هدف اول تست"
+    assert dp.plan.mood == 2 and dp.plan.water == 3 and dp.todo_checks[0].isChecked()
+
+    # ---- تم‌پذیری: تعویض تم صفحه را بازسازی می‌کند، داده می‌ماند و پالت روزانه عوض می‌شود
+    dp.goal_fields[2].setText("هدف پیش از تعویض تم")
+    dp.flush_pending()
+    old_dp = dp
+    window.set_theme("ocean")
+    flush(app)
+    dp2 = window.daily_plan_page
+    pal2 = theme.daily_palette()
+    assert theme.current_theme() == "ocean" and dp2 is not old_dp
+    assert pal2["ACCENT"] == theme.THEMES["ocean"]["tokens"]["ACCENT"]
+    assert pal2["ACCENT"] in dp2.sheet.styleSheet()
+    assert pal2["BG"] in dp2.sheet.styleSheet()
+    assert theme.rgba(pal2["BG_CARD"], 0.86) in dp2.sheet.styleSheet()
+    assert dp2.goal_fields[0].text() == "هدف اول تست"
+    assert dp2.goal_fields[2].text() == "هدف پیش از تعویض تم"
+    assert dp2.mood_buttons[2].isChecked() and dp2.water_buttons[2].isChecked()
+    assert dp2.todo_checks[0].isChecked() and dp2.notes_edit.toPlainText() == "یادداشت امروز"
+    ocean_selected = next(c for c in dp2.cells if c.day == dp2.selected_day)
+    assert pal2["ACCENT"] in ocean_selected.styleSheet()
+    window.set_theme(theme.DEFAULT_THEME)
+    flush(app)
+    dp = window.daily_plan_page
+    assert theme.current_theme() == theme.DEFAULT_THEME
+    assert dp.goal_fields[0].text() == "هدف اول تست"
+
+    # ---- چیدمان در دو عرض ۱۱۲۰×۷۰۰ و ۱۴۸۰×۹۰۰: بدون سرریز/بریدگی
+    for w_px, h_px in ((1120, 700), (1480, 900)):
+        window.resize(w_px, h_px)
+        window.navigate("daily_plan")
+        flush(app)
+        dp = window.daily_plan_page
+        assert window.width() == w_px and window.height() == h_px
+        assert dp.minimumSizeHint().width() <= dp.width()
+        assert dp.sheet.width() >= w_px - 265 and dp.sheet.height() >= h_px - 24
+        assert dp.calendar_card.width() >= 280 and dp.day_card.width() >= 280
+        assert dp.cells[0].width() >= 30 and dp.cells[0].height() >= 32
+        for wid in (dp.sheet, dp.header.title_label, dp.header.date_label,
+                    dp.calendar_card, dp.day_card, dp.goal_fields[0],
+                    dp.priority_checks[0], dp.mood_buttons[0], dp.water_buttons[-1],
+                    dp.todo_fields[0], dp.todo_fields[-1], dp.schedule_fields[0],
+                    dp.schedule_fields[-1], dp.notes_edit, dp.review_checks[-1],
+                    dp.footer_label, dp.btn_add):
+            assert wid.isVisibleTo(dp), wid
+            p = wid.mapTo(window, QPoint(0, 0))
+            assert p.x() >= 0 and p.y() >= 0, (wid, p)
+            assert p.x() + wid.width() <= window.width() + 1, (
+                wid, p.x(), wid.width(), window.width())
+            assert p.y() + wid.height() <= window.height() + 1, (
+                wid, p.y(), wid.height(), window.height())
+            assert wid.width() >= 10 and wid.height() >= 12, (
+                wid, wid.width(), wid.height())
+        # ردیف آخر زمان‌بندی و آخرین کار داخل کارت خودشان جا می‌شوند
+        last_sched = dp.schedule_fields[-1].mapTo(dp.schedule_card, QPoint(0, 0))
+        assert last_sched.y() + dp.schedule_fields[-1].height() <= dp.schedule_card.height() + 1
+        last_todo = dp.todo_fields[-1].mapTo(dp.todo_card, QPoint(0, 0))
+        assert last_todo.y() + dp.todo_fields[-1].height() <= dp.todo_card.height() + 1
+        # هیچ فیلدی از عرض کارت بیرون نمی‌زند
+        for field in (*dp.goal_fields, *dp.todo_fields, *dp.schedule_fields):
+            p = field.mapTo(dp.sheet, QPoint(0, 0))
+            assert p.x() >= 0 and p.x() + field.width() <= dp.sheet.width() + 1, (field, p)
+        assert not dp.sheet.grab().isNull()
+        assert not dp.calendar_card.grab().isNull()
+        assert not dp.footer.grab().isNull()
+    print("  daily planner redesign OK")
 
 
 def test_monthly_planner(app, window, store, today):
@@ -1196,6 +1376,7 @@ def run():
         flush(app)
         test_dialogs_and_dates(app, window, store, today)
         test_daily_calendar_and_layout(app, window, store, today)
+        test_daily_planner_redesign(app, window, store, today)
         test_monthly_planner(app, window, store, today)
         test_monthly_planner_add_rows(app, window, store, today)
         test_dashboard_layout_and_deadlines(app, window, store, today)

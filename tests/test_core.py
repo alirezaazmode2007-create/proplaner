@@ -660,6 +660,110 @@ def test_monthly_plan_extra_rows():
     print("  monthly plan extra rows OK")
 
 
+def test_daily_plan_model():
+    """پلنر روزانه: اهداف/اولویت/حال‌وهوا/آب/کارها/زمان‌بندی/یادداشت/مرور و ذخیره در استور."""
+    day = _dt.date(2026, 12, 29)
+    plan = models.DailyPlan(
+        date=day,
+        goals=["هدف ۱", "هدف ۲", "هدف ۳", "اضافه"],
+        priorities=[True, False, True, True],
+        mood=4,
+        water=99,
+        todos=[{"text": "کار اول", "done": True}, models.DailyTodo("کار دوم")],
+        schedule=["جلسه ۹", "", "", "ورزش"],
+        notes="یادداشت روزانه",
+        review=[True, False, True, True],
+    )
+    assert plan.key() == "2026-12-29" == models.DailyPlan.key_for(day)
+    assert plan.goals == ["هدف ۱", "هدف ۲", "هدف ۳"]
+    assert plan.priorities == [True, False, True]
+    assert plan.mood == 4 and plan.water == models.DAILY_WATER_MAX
+    assert len(plan.todos) == models.DAILY_TODO_ROWS
+    assert plan.todos[0].text == "کار اول" and plan.todos[0].done is True
+    assert plan.todos[1].text == "کار دوم" and plan.todos[1].done is False
+    assert len(plan.schedule) == models.DAILY_SCHEDULE_SLOTS == 17
+    assert plan.schedule[0] == "جلسه ۹" and plan.schedule[3] == "ورزش"
+    assert plan.review == [True, False, True]
+
+    data = plan.to_dict()
+    assert data["date"] == "2026-12-29"
+    assert len(data["todos"]) == models.DAILY_TODO_ROWS
+    assert len(data["schedule"]) == 17 and data["mood"] == 4
+    back = models.DailyPlan.from_dict(data)
+    assert back.key() == plan.key() and back.goals == plan.goals
+    assert back.priorities == plan.priorities and back.mood == plan.mood
+    assert back.water == plan.water and back.notes == plan.notes
+    assert [(t.text, t.done) for t in back.todos] == [(t.text, t.done) for t in plan.todos]
+    assert back.schedule == plan.schedule and back.review == plan.review
+
+    # ورودی خراب/ناقص نباید کرش کند و طول‌ها/مقادیر نرمال می‌شوند
+    bad = models.DailyPlan.from_dict({
+        "date": "نامعتبر", "goals": "سلام", "priorities": None, "mood": 99,
+        "water": -5, "todos": "بد", "schedule": "بد", "review": "بد", "notes": None})
+    assert bad.goals == [""] * models.DAILY_GOALS
+    assert bad.priorities == [False, False, False] and bad.mood == -1 and bad.water == 0
+    assert len(bad.todos) == models.DAILY_TODO_ROWS and len(bad.schedule) == 17
+    assert bad.review == [False, False, False] and bad.notes == ""
+    weird = models.DailyPlan.from_dict({"date": day.isoformat(), "mood": "خوب"})
+    assert weird.mood == -1 and weird.goals == [""] * 3
+
+    with tempfile.TemporaryDirectory() as tmp:
+        st = store.Store(tmp)
+        fresh = st.daily_plan_for(day)  # نسخه خالی، هنوز در استور ثبت نشده
+        assert fresh.key() == plan.key() and plan.key() not in st.daily_plans
+        fresh.goals[0] = "هدف ذخیره‌شده"
+        fresh.priorities[1] = True
+        fresh.mood = 2
+        fresh.water = 3
+        fresh.todos[2] = models.DailyTodo("خرید", True)
+        fresh.schedule[5] = "مطالعه"
+        fresh.notes = "خط اول\nخط دوم"
+        fresh.review[0] = True
+        st.set_daily_plan(fresh)
+        other_day = day + _dt.timedelta(days=1)
+        st.set_daily_plan(models.DailyPlan(date=other_day, goals=["فردا"]))
+        st.save()
+        with open(st.path, encoding="utf-8") as f:
+            raw = json.load(f)
+        assert len(raw["daily_plans"]) == 2
+        assert [p["date"] for p in raw["daily_plans"]] == sorted(
+            [day.isoformat(), other_day.isoformat()])
+        saved = next(p for p in raw["daily_plans"] if p["date"] == day.isoformat())
+        assert saved["goals"][0] == "هدف ذخیره‌شده" and saved["mood"] == 2
+        assert saved["todos"][2] == {"text": "خرید", "done": True}
+        assert saved["schedule"][5] == "مطالعه" and saved["notes"] == "خط اول\nخط دوم"
+
+        st2 = store.Store(tmp)
+        loaded = st2.daily_plan_for(day)
+        assert loaded.goals[0] == "هدف ذخیره‌شده" and loaded.priorities[1] is True
+        assert loaded.mood == 2 and loaded.water == 3
+        assert loaded.todos[2].done is True and loaded.schedule[5] == "مطالعه"
+        assert loaded.notes == "خط اول\nخط دوم" and loaded.review[0] is True
+        assert st2.daily_plan_for(other_day).goals == ["فردا", "", ""]
+        assert st2.daily_plan_for(day + _dt.timedelta(days=2)).goals == ["", "", ""]
+
+        st2.reset_all()
+        assert st2.daily_plans == {}
+
+        # سازگاری با استور قدیمی بدون کلید daily_plans
+        legacy_dir = os.path.join(tmp, "legacy_daily")
+        os.makedirs(legacy_dir, exist_ok=True)
+        legacy_path = os.path.join(legacy_dir, "planner_store.json")
+        with open(legacy_path, "w", encoding="utf-8") as f:
+            json.dump({"version": 2, "planned": []}, f)
+        legacy = store.Store(legacy_dir)
+        assert legacy.daily_plans == {}
+        legacy_plan = legacy.daily_plan_for(day)
+        legacy_plan.notes = "یادداشت قدیمی"
+        legacy.set_daily_plan(legacy_plan)
+        legacy.save()
+        with open(legacy_path, encoding="utf-8") as f:
+            raw_legacy = json.load(f)
+        assert raw_legacy["daily_plans"][0]["notes"] == "یادداشت قدیمی"
+        assert raw_legacy["planned"] == []
+    print("  daily plan model OK")
+
+
 def test_themes_core():
     """تم‌های رنگ: حداقل ۴ پالت متمایز، سازگاری مقدار قدیمی dark، ذخیره در استور."""
     names = theme.theme_names()
@@ -671,6 +775,12 @@ def test_themes_core():
     assert len(accents) == len(names)
     monthly_teals = {theme.THEMES[n]["monthly"]["TEAL"] for n in names}
     assert len(monthly_teals) == len(names)
+    daily_accents = {theme.daily_palette(n)["ACCENT"] for n in names}
+    daily_bgs = {theme.daily_palette(n)["BG"] for n in names}
+    assert len(daily_accents) == len(names) and len(daily_bgs) == len(names)
+    probe = theme.daily_palette(names[0])
+    probe["ACCENT"] = "#000000"  # کپی باشد؛ تغییرش نباید روی پالت اصلی اثر بگذارد
+    assert theme.daily_palette(names[0])["ACCENT"] != "#000000"
 
     original = theme.current_theme()
     try:
@@ -681,6 +791,9 @@ def test_themes_core():
             assert theme.ACCENT == token["ACCENT"]
             assert theme.BG == token["BG"]
             assert theme.monthly_palette()["TEAL"] == theme.THEMES[name]["monthly"]["TEAL"]
+            daily = theme.daily_palette()
+            assert daily["ACCENT"] == token["ACCENT"] and daily["BG"] == token["BG"]
+            assert daily["TEXT"] == token["TEXT"] and daily["TEXT_DIM"] == token["TEXT_DIM"]
             qss = theme.stylesheet()
             assert token["ACCENT"] in qss and token["BG"] in qss
             assert token["BG_CARD"] in qss
@@ -806,6 +919,8 @@ if __name__ == "__main__":
     test_roundtrip_extra_fields()
     print("test_time_and_leap:")
     test_time_and_leap()
+    print("test_daily_plan_model:")
+    test_daily_plan_model()
     print("test_monthly_plan_model:")
     test_monthly_plan_model()
     print("test_monthly_plan_extra_rows:")

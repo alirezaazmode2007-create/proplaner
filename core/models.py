@@ -594,6 +594,16 @@ MONTHLY_MAX_ROWS = 60   # سقف ردیف‌های اولویت (۱۰ پایه +
 MONTHLY_DAYS = 31
 MONTHLY_HABITS = 10
 
+# ثابت‌های پلنر روزانه (طرح Daily Planner: اهداف، اولویت، حال‌وهوا، آب، مرور)
+DAILY_GOALS = 3
+DAILY_MOOD_MAX = 5          # ۵ حالت چهره (اندیس ۰..۴؛ -۱ یعنی انتخاب‌نشده)
+DAILY_WATER_MAX = 5         # ۵ لیوان
+DAILY_REVIEW_ITEMS = 3      # سه پرسش مرور پایان روز
+DAILY_TODO_ROWS = 12        # ردیف‌های چک‌لیست «کارهای امروز»
+DAILY_SCHEDULE_START = 6    # ۰۶:۰۰
+DAILY_SCHEDULE_END = 23     # تا ۲۲:۰۰ (خارج از بازه)
+DAILY_SCHEDULE_SLOTS = DAILY_SCHEDULE_END - DAILY_SCHEDULE_START
+
 
 @dataclass
 class MonthlyHabit:
@@ -722,6 +732,104 @@ class MonthlyPlan:
             habits=([MonthlyHabit.from_dict(h) for h in habits]
                     if isinstance(habits, (list, tuple)) else []),
             notes=str(data.get("notes") or ""),
+        )
+
+
+@dataclass
+class DailyTodo:
+    """یک ردیف «کارهای امروز» در پلنر روزانه."""
+
+    text: str = ""
+    done: bool = False
+
+    def to_dict(self) -> dict:
+        return {"text": self.text, "done": bool(self.done)}
+
+    @classmethod
+    def from_dict(cls, data) -> "DailyTodo":
+        if isinstance(data, dict):
+            return cls(text=str(data.get("text") or ""), done=bool(data.get("done", False)))
+        if isinstance(data, str):
+            return cls(text=data)
+        return cls()
+
+
+@dataclass
+class DailyPlan:
+    """پلنر روزانه یک تاریخ: اهداف، اولویت، حال‌وهوا، آب، کارها، زمان‌بندی، یادداشت و مرور."""
+
+    date: _dt.date
+    goals: list[str] = field(default_factory=lambda: [""] * DAILY_GOALS)
+    priorities: list[bool] = field(default_factory=lambda: [False] * 3)  # زیاد/متوسط/کم
+    mood: int = -1                        # -1 یا 0..DAILY_MOOD_MAX-1
+    water: int = 0                        # 0..DAILY_WATER_MAX
+    todos: list[DailyTodo] = field(
+        default_factory=lambda: [DailyTodo() for _ in range(DAILY_TODO_ROWS)])
+    schedule: list[str] = field(
+        default_factory=lambda: [""] * DAILY_SCHEDULE_SLOTS)  # ۰۶:۰۰ تا ۲۲:۰۰
+    notes: str = ""
+    review: list[bool] = field(default_factory=lambda: [False] * DAILY_REVIEW_ITEMS)
+
+    def __post_init__(self):
+        goals = [str(g or "") for g in (self.goals or [])][:DAILY_GOALS]
+        self.goals = goals + [""] * max(0, DAILY_GOALS - len(goals))
+        prios = list(self.priorities or [])[:3]
+        self.priorities = [bool(p) for p in prios] + [False] * max(0, 3 - len(prios))
+        try:
+            mood = int(self.mood)
+        except (TypeError, ValueError):
+            mood = -1
+        self.mood = mood if 0 <= mood < DAILY_MOOD_MAX else -1
+        self.water = max(0, min(DAILY_WATER_MAX, _to_int(self.water)))
+        todos = [t if isinstance(t, DailyTodo) else DailyTodo.from_dict(t)
+                 for t in (self.todos or [])][:DAILY_TODO_ROWS]
+        self.todos = todos + [DailyTodo() for _ in range(DAILY_TODO_ROWS - len(todos))]
+        slots = [str(s or "") for s in (self.schedule or [])][:DAILY_SCHEDULE_SLOTS]
+        self.schedule = slots + [""] * max(0, DAILY_SCHEDULE_SLOTS - len(slots))
+        self.notes = str(self.notes or "")
+        review = list(self.review or [])[:DAILY_REVIEW_ITEMS]
+        self.review = [bool(r) for r in review] + [False] * max(0, DAILY_REVIEW_ITEMS - len(review))
+
+    @staticmethod
+    def key_for(day: _dt.date) -> str:
+        return day.isoformat()
+
+    def key(self) -> str:
+        return self.key_for(self.date)
+
+    def to_dict(self) -> dict:
+        return {
+            "date": self.date.isoformat(),
+            "goals": list(self.goals),
+            "priorities": list(self.priorities),
+            "mood": self.mood,
+            "water": self.water,
+            "todos": [t.to_dict() for t in self.todos],
+            "schedule": list(self.schedule),
+            "notes": self.notes,
+            "review": list(self.review),
+        }
+
+    @classmethod
+    def from_dict(cls, data) -> "DailyPlan":
+        data = data if isinstance(data, dict) else {}
+        day = jalali.parse_deadline(data.get("date")) or _dt.date.today()
+        goals = data.get("goals")
+        prios = data.get("priorities")
+        todos = data.get("todos")
+        schedule = data.get("schedule")
+        review = data.get("review")
+        return cls(
+            date=day,
+            goals=list(goals) if isinstance(goals, (list, tuple)) else [],
+            priorities=list(prios) if isinstance(prios, (list, tuple)) else [],
+            mood=data.get("mood", -1),
+            water=data.get("water", 0),
+            todos=([DailyTodo.from_dict(t) for t in todos]
+                   if isinstance(todos, (list, tuple)) else []),
+            schedule=(list(schedule) if isinstance(schedule, (list, tuple)) else []),
+            notes=str(data.get("notes") or ""),
+            review=list(review) if isinstance(review, (list, tuple)) else [],
         )
 
 
