@@ -47,15 +47,34 @@ jobs:
             Write-Host "icon.ico already present"
           }
 
+      # Guarantee a directory named `pro_planner` exists in the repo's parent so the
+      # `pro_planner.*` package is importable at build time, no matter what the GitHub
+      # checkout is named. The runner workspace may not literally be called `pro_planner`,
+      # so if it's missing we create a filesystem junction <parent>/pro_planner -> <repo root>.
+      # Idempotent: skipped when a dir/junction named `pro_planner` is already present.
+      - name: Ensure pro_planner is resolvable in parent
+        shell: pwsh
+        run: |
+          $parent = Split-Path -Parent $PWD
+          $junction = Join-Path $parent "pro_planner"
+          if (-not (Test-Path $junction)) {
+            New-Item -ItemType Junction -Path $junction -Target $PWD | Out-Null
+            Write-Host "Created junction: $junction -> $PWD"
+          } else {
+            Write-Host "pro_planner already resolvable at $junction"
+          }
+
       # Build a single-file, windowed (GUI) .exe.
-      # - entry point packaging/entry.py imports `pro_planner.*`, so `--paths ..` points
-      #   PyInstaller at the repo's parent directory where the `pro_planner` package lives.
-      # - `--add-data "assets;assets"` bundles assets/ at runtime (_MEIPASS/assets) using the
+      # - entry point packaging/entry.py imports `pro_planner.*`; `--paths ..` points PyInstaller
+      #   at the repo's parent directory (which now holds the `pro_planner` junction), while
+      #   --hidden-import / --collect-submodules force the package and every submodule into
+      #   the bundle even if path resolution is imperfect.
+      # - `--add-data "assets;assets"` bundles assets/ at runtime (_MEIPASS/assets), using the
       #   Windows separator `;` (NOT `:`).
       # - onefile -> dist/ProPlanner.exe (ASCII name so the release filename stays clean).
       - name: Build .exe with PyInstaller
         shell: pwsh
-        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name "ProPlanner" --icon "icon.ico" --paths ".." --add-data "assets;assets" --distpath "dist" packaging/entry.py
+        run: python -m PyInstaller --noconfirm --clean --onefile --windowed --name "ProPlanner" --icon "icon.ico" --paths ".." --add-data "assets;assets" --hidden-import "pro_planner" --collect-submodules "pro_planner" --distpath "dist" packaging/entry.py
 
       # Debugging aid: show the toolchain version and what landed in dist/.
       - name: Show build info
@@ -63,6 +82,33 @@ jobs:
         run: |
           python -c "import PyInstaller; print('PyInstaller', PyInstaller.__version__)"
           Get-ChildItem -Path "dist" -Recurse | Select-Object FullName, Length
+
+      # Confirm the bundle actually contains the pro_planner package. Fails the build only if
+      # PyInstaller warned that `pro_planner` (or a submodule of it) was missing; unrelated
+      # warnings are printed but do not cause a failure.
+      - name: Verify pro_planner is bundled
+        shell: pwsh
+        run: |
+          $warn = "build/ProPlanner/warn-ProPlanner.txt"
+          $missingLines = @()
+          if (Test-Path $warn) {
+            $missingLines = Get-Content $warn | Where-Object { $_ -match "missing module named\s+pro_planner" }
+          }
+          if ($missingLines.Count -gt 0) {
+            Write-Host "FAIL - pro_planner (or a submodule) was NOT bundled:"
+            $missingLines | ForEach-Object { Write-Host "  $_" }
+            exit 1
+          }
+          Write-Host "PASS - no missing-module warning for pro_planner"
+          # Independent proof the package is importable under the same --paths semantics:
+          $parent = Split-Path -Parent $PWD
+          Push-Location $parent
+          try {
+            python -c "import pro_planner; print('PASS - import pro_planner ->', pro_planner.__file__)"
+            if ($LASTEXITCODE -ne 0) { Write-Host "FAIL - pro_planner import error"; exit 1 }
+          } finally {
+            Pop-Location
+          }
 
       - name: Upload Windows .exe artifact
         uses: actions/upload-artifact@v4
